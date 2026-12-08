@@ -1903,6 +1903,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var u = new SpeechSynthesisUtterance(' ');
       u.volume = 0.01; u.rate = 2; u.lang = 'ar-EG'; u.pitch = 1;
       window.speechSynthesis.speak(u);
+      /* the unlock blip is silence, but it still counts as "speaking" for a
+         moment; the talk button must not mistake it for a voice to hush, or the
+         first tap on the mic does nothing */
+      window.__unlockUntil = Date.now() + 500;
       speechUnlocked = true;
       if (pendingSpeak) {
         var p = pendingSpeak; pendingSpeak = null;
@@ -2198,7 +2202,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var talkBtn = document.getElementById('talkBtn');
   if (talkBtn) talkBtn.addEventListener('click', function(e){
     e.preventDefault(); e.stopPropagation();
-    if (window.speechSynthesis && window.speechSynthesis.speaking) { window.__hush(); return; }
+    if (window.speechSynthesis && window.speechSynthesis.speaking && Date.now() > (window.__unlockUntil || 0)) { window.__hush(); return; }
     var said = false;
     try { said = speak(INTRO, INTRO_EN); } catch (err) { said = false; }
     /* the button never does nothing: if the device refuses to speak, the same

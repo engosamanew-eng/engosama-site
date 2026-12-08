@@ -77,6 +77,7 @@
   /* nav */
   header{position:relative;z-index:6;border-bottom:1px solid var(--line)}
   .nav{display:flex;align-items:center;justify-content:space-between;height:78px}
+  .menubtn,#menuPanel{display:none}
   .brand{display:flex;align-items:center;gap:12px}
   .mark{position:relative;overflow:hidden;width:38px;height:38px;border-radius:12px;background:var(--lime);color:#08080B;
     display:grid;place-items:center;font-weight:900;font-size:19px;transform:rotate(-6deg)}
@@ -492,6 +493,20 @@
     .wrap{padding:0 20px 0 56px}
     .nav{height:66px}
     nav ul,.lang{display:none}
+    /* a phone needs a way into the page: the four links live in a panel under the
+       header, opened from the far-left slot so the sound and talk controls stay put */
+    header{position:relative}
+    .menubtn{display:flex;position:absolute;left:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;
+      align-items:center;justify-content:center;flex-direction:column;gap:4px;background:transparent;
+      border:1px solid var(--line);border-radius:12px;cursor:pointer;z-index:60}
+    .menubtn span{display:block;width:18px;height:2px;background:#EDEDF2;border-radius:2px}
+    header.menu-open .menubtn{background:#1a1b20}
+    #menuPanel{display:none;position:absolute;top:100%;left:0;right:0;background:#0c0d10;
+      border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 18px 12px;z-index:59}
+    header.menu-open #menuPanel{display:block}
+    #menuPanel a{display:block;padding:14px 4px;font-size:17px;color:#EDEDF2;text-decoration:none;
+      border-bottom:1px solid rgba(255,255,255,.07)}
+    #menuPanel a:last-child{border-bottom:0}
     .hero{padding:34px 0 104px}
     .hero .wrap{grid-template-columns:1fr;gap:34px}
     h1{font-size:42px;line-height:1.16}
@@ -766,6 +781,15 @@ body[data-weather="cold"] .g2{opacity:.8}
       <div class="pill"><span class="dot"></span> متاح لشغل جديد</div>
       <div class="lang lat">EN</div>
     </div>
+    <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menuPanel" aria-label="القائمة">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div id="menuPanel">
+    <a href="#ch-work">أعمالي</a>
+    <a href="#ch-serv">خدماتي</a>
+    <a href="#ch-about">عنّي</a>
+    <a href="#ch-end">تواصل</a>
   </div>
 </header>
 
@@ -5060,6 +5084,26 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
   try { new MutationObserver(fix).observe(el, { childList: true, characterData: true, subtree: true }); } catch (e) {}
   fix();
+})();
+</script>
+<script>
+(function () {
+  var btn = document.getElementById('menuBtn'), hd = document.querySelector('header'),
+      panel = document.getElementById('menuPanel');
+  if (!btn || !hd || !panel) return;
+  function set(open) {
+    hd.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    set(!hd.classList.contains('menu-open'));
+  });
+  panel.addEventListener('click', function (e) { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+  document.addEventListener('click', function (e) { if (!hd.contains(e.target)) set(false); });
+  window.__menu = { open: function () { set(true); }, close: function () { set(false); },
+                    isOpen: function () { return hd.classList.contains('menu-open'); } };
 })();
 </script>
 </body>

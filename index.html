@@ -1646,6 +1646,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      look dead: it starts with the welcome line and then reports whatever the
      voice engine is doing. */
   var CAP_DEFAULT = 'دوس وأنا أحكيلك بنفسي. ولو صوت تليفونك مش شغال، الكلام هيظهر مكتوب.';
+  /* he only ever speaks Arabic, and on the English page that is the character
+     rather than a fault: the caption says so instead of blaming the device */
+  var CAP_NO_CLIP = 'بيتكلم عربي — والكلام قدامك بالإنجليزي.';
   function sayNote(t){
     if (note) note.textContent = t || '';
     if (talkCap) talkCap.textContent = t || CAP_DEFAULT;
@@ -1902,7 +1905,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      A line either has one of the twenty-two clips or it has no audio at all and
      keeps its text bubble. Nothing here reaches the system speech engine. */
   var clipEls = {}, clipCur = null, clipClick = null;
-  function clipUrl(text){ var M = window.SITE_VOICE || {}; return M[(text || '').trim()] || null; }
+  function clipUrl(text){
+    var M = window.SITE_VOICE || {}, t = (text || '').trim();
+    if (M[t]) return M[t];
+    /* the twenty-two clips are his real voice, recorded in Arabic. On the English
+       page the line on screen is the English one, so the Arabic it was translated
+       from is what finds the clip: the same line plays the same recording in both
+       languages. A line with no clip is not a fault and never says it is. */
+    var D = window.SITE_EN || {};
+    for (var k in D) {
+      if (typeof D[k] === 'string' && D[k].trim() === t) return M[k] || null;
+    }
+    return null;
+  }
   function clipBusy(on, el){
     var b = el || clipClick;
     if (!b || !b.classList) return;
@@ -2177,10 +2192,15 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
        words land in front of him in the panel, and the note says why. */
     setTimeout(function(){
       var ss = window.speechSynthesis;
-      var silent = !said || !ss || (!ss.speaking && !ss.pending);
-      if (!silent) return;
+      /* his recorded clip counts as sound: reading speechSynthesis alone called a
+         playing clip silence and told the visitor the device was broken */
+      var playing = !!(clipCur && !clipCur.paused && clipCur.currentTime > 0.05);
+      var spoken = !!(ss && (ss.speaking || ss.pending));
+      if (playing || spoken) return;
       if (window.__openAsstWith) window.__openAsstWith(INTRO);
-      sayNote('الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.');
+      /* a line with no clip says so in its own words; the device-fault sentence is
+         kept for a real playback failure */
+      sayNote(said ? 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.' : CAP_NO_CLIP);
     }, 900);
   });
 
@@ -2689,7 +2709,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   var cur = 'sit', idx = 0, lastFrameAt = 0, raf = 0, still = false;
   var rx = null, ry = null, posX = 0, posY = 0;
-  var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R';
+  var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R', idleHome = -1;
   var wantX = 0, wantY = 0, wantAtt = false, wantIdx = -1;
   var lastSaid = -1, said = { work: 0, video: 0, person: 0 };
   var sayTimer = 0, sayShown = false, sayPlaced = true;
@@ -2728,7 +2748,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   /* ---------- perches: the real top edge of a card, in document coordinates ---------- */
   function collect() {
-    perches = [];
+    perches = []; idleHome = -1;
     /* a 92px body does not fit between the number and the duration badge on a
        full-width phone card, so at this width the cards are not his to stand on */
     var sel = window.innerWidth < 720
@@ -2792,6 +2812,24 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         left: b.left + window.pageXOffset, right: b.right + window.pageXOffset,
         guard: guard
       });
+    }
+    /* at phone widths the cards are not perches the resolver may use: there is
+       no x between the number and the duration badge. They are still real
+       surfaces, so they go in as idle-only ledges that only the hop reaches.
+       The resolver skips them, so he is never resolved onto a card while
+       scrolling; they exist so that a still visitor's character can move
+       himself onto a real edge and sleep on something. */
+    if (narrow) {
+      var wcs = document.querySelectorAll('#work .wcard, #work .frame, #work .shot');
+      for (var wc = 0; wc < wcs.length; wc++) {
+        var wb = wcs[wc].getBoundingClientRect();
+        if (wb.width < 200 || wb.height < 90) continue;
+        perches.push({
+          node: wcs[wc], idle: true,
+          top: wb.top + window.pageYOffset, bottom: wb.bottom + window.pageYOffset,
+          left: wb.left + window.pageXOffset, right: wb.right + window.pageXOffset
+        });
+      }
     }
     /* the works rail is his last ledge: it is always inside the viewport even
        when the arc has pushed every card edge off to one side */
@@ -3016,6 +3054,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var bestD = 1e9, best = -1, bestVisD = 1e9, bestVis = -1;
     for (var k = 0; k < perches.length; k++) {
       if (perches[k].rail) continue;
+      /* idle-only ledges are reachable by the hop alone, never by the resolver */
+      if (perches[k].idle && k !== idleHome) continue;
       var st = perches[k].top - y;
       if (st < visMin || st > visMax) continue;
       var d = Math.abs(st - line);
@@ -3055,6 +3095,25 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       }
       tx = tgt.x; ty = tgt.y;
     } else if (rx !== null) {
+      /* nothing the resolver may stand on is in view. If he has been still long
+         enough and a card edge is genuinely on screen, he hops to it himself:
+         leave the margin, land on the edge, settle, and the resting ladder runs
+         there. A hop, not a teleport, so the same move serves the parkour work. */
+      if (idleHome < 0 && !travel && !sayShown && window.innerWidth < 720
+          && nowMs() - lastScrollAt > 3500) {
+        var pick = -1, pickD = 1e9;
+        for (var q2 = 0; q2 < perches.length; q2++) {
+          var pq = perches[q2];
+          if (!pq.idle || pq.rail) continue;
+          var stq2 = pq.top - y;
+          if (stq2 < visMin + 20 || stq2 > visMax - 20 || visX(pq) < 0.85) continue;
+          var tq2 = resolveTarget(q2, P.land);
+          if (!tq2 || tq2.badge > 0 || tq2.text > 0) continue;
+          var dq2 = Math.abs(stq2 - line);
+          if (dq2 < pickD) { pickD = dq2; pick = q2; }
+        }
+        if (pick >= 0) { idleHome = pick; startTravel(pick); }
+      }
       /* no ledge he can stand on is in view: he is never moved to an edge that
          is off screen. He stays where he is and only slides as far as it takes
          to keep off a badge or a control that scrolls under him */
@@ -3280,7 +3339,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     travel = null;
     lastAtt = tr.idx;
     arrivedAt = tr.idx;
-    if (tr.mode !== 'shuffle') pose('land');
+    /* the landing holds its frame for a beat: without this a travelled arrival
+       snaps from land to sit on the next frame and reads as a jump cut */
+    if (tr.mode !== 'shuffle') playOnce('land', 150, 'sit');
     return false;
   }
 
@@ -3739,7 +3800,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   window.addEventListener('scroll', function () {
     var y = window.pageYOffset, d = y - lastY, t = nowMs();
     var dt = Math.max(8, t - lastScrollAt);
-    lastY = y; lastScrollAt = t;
+    lastY = y; lastScrollAt = t; idleHome = -1;
     if (Math.abs(d) > 0.5) window.__climberDir = d > 0 ? 'down' : 'up';
     engaged = true;
     if (wasAsleep) { wasAsleep = false; react('woke'); }

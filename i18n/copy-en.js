@@ -46,7 +46,7 @@ window.SITE_EN = {
     "Tap it and I'll tell you myself. If your phone's sound is off, the words show up as text.",
   "اسكته": "Hush him",
   "المس الشخص": "Touch him",
-  "اتكلم مع أسامة — اسألني عن شغله": "Talk to Osama — ask me about his work",
+  "اتكلم مع أسامة — اسألني عن شغله": "Talk to Osama - ask me about my work",
   "صورة أسامة": "Portrait of Osama",
   "البورتريه التفاعلي": "The interactive portrait",
   "السابق": "Previous",
@@ -242,6 +242,8 @@ window.SITE_EN = {
   "الصوت إنجليزي — مفيش صوت عربي على الجهاز ده": "Speaking English — there is no Arabic voice on this device",
   "الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.":
     "Sound isn't working on this device — the words are written in front of you.",
+  "بيتكلم عربي — والكلام قدامك بالإنجليزي.":
+    "He speaks Arabic - the words are in front of you in English.",
   "المايك مش شغال على المتصفح ده — اكتب سؤالك.": "The mic doesn't work in this browser — type your question.",
   "المتصفح منع الصوت — دوس على أيقونة الصوت في الفيديو.":
     "The browser blocked the sound — tap the sound icon on the video.",

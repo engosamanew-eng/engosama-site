@@ -3514,7 +3514,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      one rule for every move: the thread runs from the fist he is hanging by to the fist
      he will land on, and his body slides along that same line, so the web and the
      movement describe one thing. */
-  var travel = null, lastAtt = -1, patchUntil = 0, holdUntil = 0;
+  var travel = null, lastAtt = -1, patchUntil = 0, holdUntil = 0, holdDim = 1;
   var FLY_ON = 2.2, FLY_OFF = 1.2, fastAt = 0;
 
   /* the point on the strand, sag and all - the same maths strandPath draws with */
@@ -3554,6 +3554,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     travel = { idx: ti, mode: mode, x0: posX, y0: posY, x1: t.x, y1: t.y,
                hx0: hx0, hy0: hy0, hx1: hx1, hy1: hy1,
                bow: bow,
+               /* where even a bent path has to cross a word, the thread is drawn
+                  faint over it: never fully bright over text, but never dropped */
+               dim: strandCrossesText(hx0, hy0, hx1, hy1, bow),
                edgeY: t.edgeY, t0: nowMs() };
     holdUntil = 0;
     pose('swing');
@@ -3571,6 +3574,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     /* the thread he just rode stays a beat after he lands, then fades: the web is the
        route he took, not a decoration that vanishes the moment he lets go */
     holdUntil = nowMs() + 1100;
+    holdDim = tr.dim ? 0.3 : 1;
     lastAtt = tr.idx;
     arrivedAt = tr.idx;
     /* the landing holds its frame for a beat: without this a travelled arrival
@@ -3600,6 +3604,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     clRot = dirx * LEAN.hang * Math.sin(Math.PI * k);
     strandPath(strands[0], tr.hx0, tr.hy0, tr.hx1, tr.hy1, tr.bow);
     showStrand(strands[0], true);
+    /* never fully bright over a word: faint where it has to pass one */
+    if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
     if (t > dur) return endTravel(tr);
     return true;
   }
@@ -3699,7 +3705,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function fadeWeb(now) {
     if (holdUntil) {
       if (now >= holdUntil) { holdUntil = 0; showStrand(strands[0], false); }
-      else if (strands[0].on) strands[0].g.style.opacity = String((0.12 + 0.88 * ((holdUntil - now) / 1100)).toFixed(3));
+      else if (strands[0].on) strands[0].g.style.opacity = String(((0.12 + 0.88 * ((holdUntil - now) / 1100)) *
+        (dCrossesText(strands[0].core.getAttribute('d')) ? 0.3 : 1)).toFixed(3));
     }
     for (var i = 0; i < strands.length; i++) {
       var s = strands[i];
@@ -3736,7 +3743,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (now - tbAt < 400 && tbCache.length) return tbCache;
     tbAt = now;
     tbCache = [];
-    var ns = document.querySelectorAll('h1,h2,h3,h4,p,.eyebrow,.btn,.cta a,.fcta,.chip,bdi');
+    var ns = document.querySelectorAll('h1,h2,h3,h4,p,b,.eyebrow,.btn,.cta a,.fcta,.chip,.float,.badge3d,bdi');
     for (var i = 0; i < ns.length; i++) {
       var b = ns[i].getBoundingClientRect();
       if (b.width < 14 || b.height < 8 || b.bottom < 0 || b.top > window.innerHeight) continue;
@@ -3767,6 +3774,28 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     return false;
   }
+  /* the drawn path itself, tested against the text where it is right now: the
+     page scrolls under a thread, so this is checked every frame, not once */
+  function dCrossesText(d) {
+    var v = (d || '').match(/-?\d+(\.\d+)?/g);
+    if (!v || v.length < 6) return false;
+    v = v.map(Number);
+    /* fresh boxes: a cached list is hundreds of pixels stale mid-scroll, and a
+       thread would then be judged clean against where the words used to be */
+    tbAt = -1e9;
+    var tb = textBoxes();
+    for (var k = 0; k <= 24; k++) {
+      var u = k / 24, m = 1 - u;
+      var x = m * m * v[0] + 2 * m * u * v[2] + u * u * v[4];
+      var y = m * m * v[1] + 2 * m * u * v[3] + u * u * v[5];
+      for (var i = 0; i < tb.length; i++) {
+        var q = tb[i];
+        if (x > q.l - 1 && x < q.r + 1 && y > q.t - 1 && y < q.b + 1) return true;
+      }
+    }
+    return false;
+  }
+
   /* the nearest spot on this ledge where his whole box clears every word:
      beside a text block if the ledge has room, otherwise just above or below it */
   function clearSpot(x, y, w, h) {
@@ -4029,6 +4058,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var gf = handPt();
       strandPath(strands[0], gf[0], gf[1], gf[0], -6, 0);
       showStrand(strands[0], true);
+      if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
       overhead = true;
       st = 'fly';
     }
@@ -4068,6 +4098,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           var g2 = handPt();
           strandPath(strands[0], g2[0], g2[1], g2[0], -6, 0);
           showStrand(strands[0], true);
+          if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
           overhead = true;
         } else {
           if (overhead) { webClear(); overhead = false; }

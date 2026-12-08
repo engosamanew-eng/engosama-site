@@ -376,6 +376,15 @@
     function currentIndex() {
       /* the counter reports the card that is actually in the middle of the rail.
          The old 3% shortcut reported card 1 while cards 3 to 5 were on screen */
+      /* at either end the nearest-to-centre card is the second one in: the rail
+         stops with the last card at the edge, not under the middle, and the RTL
+         rail's real maximum can fall a few pixels short of scrollWidth minus
+         clientWidth, so the end is a short tolerance rather than an equality */
+      var max = scrollable(), sl = scrolled();
+      if (cards.length && max > 0) {
+        if (max - sl < 40) return cards.length - 1;
+        if (sl < 40) return 0;
+      }
       return centeredIndex();
     }
     function readPosition() {

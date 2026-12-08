@@ -78,8 +78,8 @@
     var s = STATES[name];
     /* a phone is a narrow window onto the same set: the camera keeps its move
        but its sideways travel is cut right down, or he leaves the frame */
-    var nar = innerWidth < 700, nx = nar ? 0.3 : 1, hx = nar ? 0.35 : 1;
-    tl.to(camera.position, {x:s.p[0] * nx, y:s.p[1], z:s.p[2]});
+    var nar = innerWidth < 700, nx = nar ? 0.2 : 1, hx = nar ? 0.3 : 1, nz = nar ? 1.14 : 1;
+    tl.to(camera.position, {x:s.p[0] * nx, y:s.p[1], z:s.p[2] * nz});
     tl.to(camera.rotation, {x:s.r[0], y:s.r[1], z:s.r[2]}, '<');
     tl.to(camera, {fov:s.fov, onUpdate:function(){ camera.updateProjectionMatrix(); }}, '<');
     tl.to(him.position, {x:s.him[0] * hx, y:s.him[1], z:s.him[2]}, '<');

@@ -2015,6 +2015,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   window.__clipStop = clipStop;
+  /* unmuting must not leave a clip that is already running silent */
+  window.__clipUnmute = function(){ if (clipCur) { try { clipCur.muted = false; } catch (e) {} } };
   window.__clipState = function(){
     return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
                        currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;
@@ -4888,15 +4890,22 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return false; }
   }
   window.__isMuted = isMuted;
+  var ambWasOn = false;
   window.__setMuted = function (m) {
     m = !!m;
     snd.classList.toggle('muted', m);
     snd.setAttribute('aria-pressed', m ? 'true' : 'false');
     snd.setAttribute('aria-label', m ? 'الصوت مقفول' : 'الصوت');
     if (m) {
+      /* what was playing is remembered, so unmuting puts it back instead of
+         leaving the page quieter than the visitor left it */
+      try { ambWasOn = !!on; } catch (e) { ambWasOn = false; }
       if (window.__clipStop) window.__clipStop();
       try { if (on) disable(); } catch (e) {}
       snd.classList.remove('on');
+    } else {
+      if (window.__clipUnmute) window.__clipUnmute();
+      if (ambWasOn) { try { enable(); snd.classList.add('on'); } catch (e) {} }
     }
   };
   window.__toggleMute = function () {

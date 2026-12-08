@@ -75,7 +75,10 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
 
   /* nav */
-  header{position:relative;z-index:6;border-bottom:1px solid var(--line)}
+  /* the bar is not a separate black strip: it shades into the tone of the section
+     under it, so there is no line and no step where the page starts */
+  header{position:relative;z-index:6;border-bottom:0;
+    background:linear-gradient(to bottom,#08080B 0%,#0B0E15 58%,#191B21 100%)}
   .nav{display:flex;align-items:center;justify-content:space-between;height:78px}
   .brand{display:flex;align-items:center;gap:12px}
   .mark{position:relative;overflow:hidden;width:38px;height:38px;border-radius:12px;background:var(--lime);color:#08080B;
@@ -659,7 +662,8 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
     /* at phone width the pill lives in the header, beside the language chip:
        always visible, never over body copy. The header is sticky so it stays
        reachable while the page scrolls, with a solid backdrop under it. */
-    header{position:sticky;top:0;z-index:120;background:rgba(8,8,11,.94);
+    header{position:sticky;top:0;z-index:120;
+      background:linear-gradient(to bottom,#08080B 0%,#0A0D14 55%,#162236 100%);
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
       transition:transform .26s cubic-bezier(.22,1,.36,1)}
     /* the bar no longer leaves the frame at this width: it now carries the talk
@@ -1006,7 +1010,7 @@ body[data-weather="cold"] .g2{opacity:.8}
   const g1 = document.querySelector('.g1'), g2 = document.querySelector('.g2');
 
   let imgs = [], FRAME_COUNT = 0, CENTER = 1, ONE_WAY = false, SEAM = -1, blending = false;
-  let cur = 0.5, tgt = 0.5, curY = 0.5, tgtY = 0.5, shown = 0;
+  let cur = 0.5, tgt = 0.5, curY = 0.5, tgtY = 0.5, shown = 0, dispF = -1;
   let ptrX = 0.5, ptrY = 0.5, ptrSX = 0.5, ptrSY = 0.5;
 
   const pad2 = i => String(i).padStart(2, '0');
@@ -1158,6 +1162,7 @@ body[data-weather="cold"] .g2{opacity:.8}
     if (ONE_WAY) { cur = tgt = 0; curY = tgtY = 0.5; }
     CENTER = ONE_WAY ? 1 : Math.ceil(FRAME_COUNT / 2);
     shown = CENTER - 1;
+    dispF = -1;
     const wanted = { body: srcFor(disp[shown], 'body'), head: srcFor(disp[shown], 'head'), full: srcFor(disp[shown]) };
     if (poster) {
       // the poster must be showing the frame the sequence starts on
@@ -1217,62 +1222,121 @@ body[data-weather="cold"] .g2{opacity:.8}
   function paint() {
     if (!FRAME_COUNT) return;
     if (shown !== ensured) { ensured = shown; ensureWindow(shown, 4); }
-    const fpos = cur * (FRAME_COUNT - 1);
-    const BAND = 1.8;
-    const inBand = SEAM > 0 && SEAM + 1 < FRAME_COUNT && Math.abs(fpos - (SEAM + 0.5)) < BAND;
-    if (inBand) {
-      // the two clips are different sources: dissolve across the join instead of cutting
-      const t = Math.max(0, Math.min(1, (fpos - (SEAM + 0.5 - BAND)) / (2 * BAND)));
-      if (!blending) {
-        imgs.forEach(el => el.classList.remove('on'));
-        imgs[SEAM].classList.add('on');
-        imgs[SEAM + 1].classList.add('on');
-        blending = true;
-      }
-      imgs[SEAM].style.opacity = (1 - t).toFixed(3);
-      imgs[SEAM + 1].style.opacity = t.toFixed(3);
-      shown = t < 0.5 ? SEAM : SEAM + 1;
+    /* The turn is one continuous move, not a slideshow. The drawn position chases
+       the spring and never advances more than one frame per paint, so a frame is
+       never skipped, and the two frames either side of it are blended by the
+       fraction between them, so a frame is never cut to either. */
+    const wantF = cur * (FRAME_COUNT - 1);
+    if (dispF < 0) dispF = wantF;
+    else {
+      const dF = wantF - dispF;
+      if (Math.abs(dF) > 0.02) dispF += Math.max(-1, Math.min(1, dF));
+      else dispF = wantF;
+    }
+    const f0 = Math.max(0, Math.min(FRAME_COUNT - 1, Math.floor(dispF)));
+    const f1 = Math.min(FRAME_COUNT - 1, f0 + 1);
+    const frac = Math.max(0, Math.min(1, dispF - f0));
+    const readyAt = function (i) { return !!(imgs[i] && !imgs[i].querySelector('img[data-src]')); };
+    const near = frac < 0.5 ? f0 : f1;
+    if (!readyAt(f0) && !readyAt(f1)) {
+      /* nothing to show yet: keep the last painted frame and pull the neighbours */
+      ensure(near); ensureWindow(near, 3);
     } else {
-      if (blending) {
-        imgs[SEAM].style.opacity = '';
-        imgs[SEAM + 1].style.opacity = '';
-        imgs[SEAM].classList.remove('on');
-        imgs[SEAM + 1].classList.remove('on');
-        imgs[shown].classList.add('on');
-        blending = false;
-      }
-      const idx = Math.max(0, Math.min(FRAME_COUNT - 1, Math.round(fpos)));
-      if (idx !== shown) {
-        // never cut to a frame that is still downloading: keep the last painted
-        // one until the target is ready, and pull the frames around it now.
-        if (imgs[idx] && imgs[idx].querySelector('img[data-src]')) {
-          ensure(idx); ensureWindow(idx, 3);
-        } else if (imgs[idx]) {
-          imgs[shown].classList.remove('on');
-          imgs[idx].classList.add('on');
-          shown = idx;
+      if (!readyAt(f0)) { ensure(f0); ensureWindow(f0, 2); }
+      if (!readyAt(f1)) { ensure(f1); ensureWindow(f1, 2); }
+      const oa = readyAt(f0) ? 1 - frac : 0;
+      const ob = readyAt(f1) ? frac : 0;
+      const tot = (oa + ob) || 1;
+      for (let i = 0; i < imgs.length; i++) {
+        const el = imgs[i];
+        if (i === f0 || i === f1) {
+          if (!el.classList.contains('on')) el.classList.add('on');
+          el.style.opacity = ((i === f0 ? oa : ob) / tot).toFixed(3);
+        } else if (el.classList.contains('on')) {
+          el.classList.remove('on');
+          el.style.opacity = '';
         }
       }
+      shown = near;
+    }
+    if (hud) hud.textContent = 'FRAME ' + pad2(shown + 1) + ' / ' + FRAME_COUNT;
+    paint();
+    window.__frameCount = FRAME_COUNT;
+    window.__ready = true;
+  }
+
+  var joltT0 = 0;
+  function joltOff(t) {
+    if (!joltT0) return 0;
+    var d = (t - joltT0) / 1000;
+    if (d > 0.9) { joltT0 = 0; return 0; }
+    return Math.sin(d * 46) * 7 * Math.exp(-d * 5.5);
+  }
+  window.__jolt = function () { joltT0 = (window.performance || Date).now(); };
+
+  function paint() {
+    if (!FRAME_COUNT) return;
+    if (shown !== ensured) { ensured = shown; ensureWindow(shown, 4); }
+    /* The turn is one continuous move, not a slideshow. The drawn position chases
+       the spring and never advances more than one frame per paint, so a frame is
+       never skipped, and the two frames either side of it are blended by the
+       fraction between them, so a frame is never cut to either. */
+    const wantF = cur * (FRAME_COUNT - 1);
+    if (dispF < 0) dispF = wantF;
+    else {
+      const dF = wantF - dispF;
+      if (Math.abs(dF) > 0.02) dispF += Math.max(-1, Math.min(1, dF));
+      else dispF = wantF;
+    }
+    const f0 = Math.max(0, Math.min(FRAME_COUNT - 1, Math.floor(dispF)));
+    const f1 = Math.min(FRAME_COUNT - 1, f0 + 1);
+    const frac = Math.max(0, Math.min(1, dispF - f0));
+    const readyAt = function (i2) { return !!(imgs[i2] && !imgs[i2].querySelector('img[data-src]')); };
+    const near = frac < 0.5 ? f0 : f1;
+    if (!readyAt(f0) && !readyAt(f1)) {
+      /* nothing to show yet: keep the last painted frame and pull the neighbours */
+      ensure(near); ensureWindow(near, 3);
+    } else {
+      if (!readyAt(f0)) { ensure(f0); ensureWindow(f0, 2); }
+      if (!readyAt(f1)) { ensure(f1); ensureWindow(f1, 2); }
+      const oa = readyAt(f0) ? 1 - frac : 0;
+      const ob = readyAt(f1) ? frac : 0;
+      const tot = (oa + ob) || 1;
+      for (let i2 = 0; i2 < imgs.length; i2++) {
+        const el = imgs[i2];
+        if (i2 === f0 || i2 === f1) {
+          if (!el.classList.contains('on')) el.classList.add('on');
+          el.style.opacity = ((i2 === f0 ? oa : ob) / tot).toFixed(3);
+        } else if (el.classList.contains('on')) {
+          el.classList.remove('on');
+          el.style.opacity = '';
+        }
+      }
+      shown = near;
     }
     if (hud) hud.textContent = 'FRAME ' + pad2(shown + 1) + ' / ' + FRAME_COUNT;
     const px = (ptrSX - 0.5) * 2, py = (ptrSY - 0.5) * 2;
 
     // parallax: the head leads, the shoulders follow at a fraction of it,
     // the page background (the glow) stays put. No warping inside a layer.
-    const act = imgs[shown];
-    const hd = act && act.querySelector('.head');
-    const bd = act && act.querySelector('.body');
-    if (hd && bd) {
-      const jo = joltOff((window.performance || Date).now());
-      hd.style.transform = 'translate3d(' + (px * 11 + jo).toFixed(2) + 'px,' + (py * 6 + jo * 0.5).toFixed(2) +
-        'px,0) rotate(' + (px * 1.4).toFixed(2) + 'deg) scale(' + (1 + Math.abs(px) * 0.015).toFixed(3) + ')';
-      bd.style.transform = 'translate3d(' + (px * 4).toFixed(2) + 'px,' + (py * 2.5).toFixed(2) +
-        'px,0) rotate(' + (px * 0.45).toFixed(2) + 'deg)';
-      if (window.__mouthEl) window.__mouthEl.style.transform = 'translate(-50%,-50%) ' + hd.style.transform;
-      /* the figure keeps its pointer lead through the handover instead of snapping */
-      var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
-      if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = hd.style.transform;
+    // Both blended frames get the same transform, or the pair would drift apart.
+    const jo = joltOff((window.performance || Date).now());
+    const headTf = 'translate3d(' + (px * 11 + jo).toFixed(2) + 'px,' + (py * 6 + jo * 0.5).toFixed(2) +
+      'px,0) rotate(' + (px * 1.4).toFixed(2) + 'deg) scale(' + (1 + Math.abs(px) * 0.015).toFixed(3) + ')';
+    const bodyTf = 'translate3d(' + (px * 4).toFixed(2) + 'px,' + (py * 2.5).toFixed(2) +
+      'px,0) rotate(' + (px * 0.45).toFixed(2) + 'deg)';
+    const visLayers = (f0 === f1) ? [imgs[shown]] : [imgs[f0], imgs[f1]];
+    for (let li = 0; li < visLayers.length; li++) {
+      const act = visLayers[li];
+      if (!act) continue;
+      const hd = act.querySelector('.head'), bd = act.querySelector('.body');
+      if (hd) hd.style.transform = headTf;
+      if (bd) bd.style.transform = bodyTf;
     }
+    if (window.__mouthEl) window.__mouthEl.style.transform = 'translate(-50%,-50%) ' + headTf;
+    /* the figure keeps its pointer lead through the handover instead of snapping */
+    var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
+    if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = headTf;
     const sy = 0;                                              // anchored: the portrait never drifts
     if (g1) g1.style.transform = 'translate(' + (px * -30).toFixed(1) + 'px,' + ((py * -18) - sy * 0.35).toFixed(1) + 'px)';
     if (g2) g2.style.transform = 'translate(' + (px * -20).toFixed(1) + 'px,' + ((py * 12) - sy * 0.22).toFixed(1) + 'px)';
@@ -3436,9 +3500,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return [posX + t[0], posY + t[1]];
   }
 
-  /* ---------- travel: shoot the strand, then swing on it to the next perch ---------- */
-  var travel = null, lastAtt = -1, patchUntil = 0;
+  /* ---------- travel: he shoots a thread to the next perch and rides it there ----------
+     one rule for every move: the thread runs from the fist he is hanging by to the fist
+     he will land on, and his body slides along that same line, so the web and the
+     movement describe one thing. */
+  var travel = null, lastAtt = -1, patchUntil = 0, holdUntil = 0;
   var FLY_ON = 2.2, FLY_OFF = 1.2, fastAt = 0;
+
+  /* the point on the strand, sag and all - the same maths strandPath draws with */
+  function curveAt(x0, y0, x1, y1, bow, k) {
+    var mx = (x0 + x1) / 2 + (y1 - y0) * bow, my = (y0 + y1) / 2 - (x1 - x0) * bow;
+    var u = 1 - k;
+    return [u * u * x0 + 2 * u * k * mx + k * k * x1, u * u * y0 + 2 * u * k * my + k * k * y1];
+  }
 
   /* the mode comes from the distance and from where the target sits on screen */
   function pickMode(t) {
@@ -3455,42 +3529,31 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function startTravel(ti) {
     var t = resolveTarget(ti, P.land);
     if (!t) return;
-    var y = window.pageYOffset;
     var mode = pickMode(t);
+    var hx0 = posX + W * GRIP.x, hy0 = posY + H * GRIP.y;        /* the fist he holds on with */
+    var hx1 = t.x + W * GRIP.x, hy1 = t.y + H * GRIP.y;          /* the fist that lands */
+    var dx = hx1 - hx0, dy = hy1 - hy0;
+    var dd = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     travel = { idx: ti, mode: mode, x0: posX, y0: posY, x1: t.x, y1: t.y,
+               hx0: hx0, hy0: hy0, hx1: hx1, hy1: hy1,
+               bow: dx === 0 ? 0 : -Math.sign(dx) * Math.min(0.06, 26 / Math.max(dd, 120)),
                edgeY: t.edgeY, t0: nowMs() };
-    webClear();
-    if (mode === 'web') {
-      var ax = t.x + W * GRIP.x;
-      var ay = Math.max(10, t.edgeY - Math.max(16, H * 0.09));   /* never off the top edge */
-      var g0x = posX + W * GRIP.x, g0y = posY + H * GRIP.y;
-      travel.ax = ax; travel.ayDoc = ay + y;
-      travel.r0 = Math.max(70, Math.sqrt((g0x - ax) * (g0x - ax) + (g0y - ay) * (g0y - ay)));
-      travel.r1 = Math.max(40, (t.y + H * GRIP.y) - ay);
-      travel.th0 = Math.atan2(g0x - ax, g0y - ay);
-      pose('swing');
-      showStrand(strands[0], true);
-      burstAt(strands[0], ax, ay, nowMs(), 14);
-    } else if (mode === 'descend') {
-      pose('descend');
-      clRot = -LEAN.descend;
-    } else if (mode === 'walk') {
-      pose('traverse');
-      clRot = 0;
-      travel.walkY = t.edgeY - poseOff(P.traverse, 0);
-    } else if (mode === 'hop') {
-      pose('land');
-      clRot = 0;
-    } else {
-      clRot = 0;                       /* the shuffle keeps the pose he is already in */
-    }
+    holdUntil = 0;
+    pose('swing');
+    clRot = 0;
+    /* the thread is drawn once, the whole way, and stays drawn: it is the path */
+    strandPath(strands[0], hx0, hy0, hx1, hy1, travel.bow);
+    showStrand(strands[0], true);
+    burstAt(strands[0], hx1, hy1, nowMs(), 11);
   }
 
   function endTravel(tr) {
     posX = Math.round(tr.x1); posY = Math.round(tr.y1);
-    showStrand(strands[0], false);
     clRot = 0;
     travel = null;
+    /* the thread he just rode stays a beat after he lands, then fades: the web is the
+       route he took, not a decoration that vanishes the moment he lets go */
+    holdUntil = nowMs() + 1100;
     lastAtt = tr.idx;
     arrivedAt = tr.idx;
     /* the landing holds its frame for a beat: without this a travelled arrival
@@ -3503,78 +3566,30 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var tr = travel;
     if (!tr) return false;
     if (!perches[tr.idx]) { travel = null; webClear(); clRot = 0; return false; }
-    var t = now - tr.t0, k, e, gx, gy;
-
-    if (tr.mode === 'web') {
-      var ay = tr.ayDoc - window.pageYOffset, ax = tr.ax;
-      var SHOOT = 160, SWING = 470, SETTLE = 150;
-      if (t < SHOOT) {
-        var kk = t / SHOOT, hp = handPt();
-        strandPath(strands[0], hp[0], hp[1], hp[0] + (ax - hp[0]) * kk, hp[1] + (ay - hp[1]) * kk, 0.04);
-        return true;
-      }
-      k = clamp((t - SHOOT) / SWING, 0, 1);
-      e = 1 - Math.pow(1 - k, 3);
-      var th = tr.th0 * (1 - e);
-      var r = tr.r0 + (tr.r1 - tr.r0) * e;
-      gx = ax + Math.sin(th) * r; gy = ay + Math.cos(th) * r;
-      posX = Math.round(gx - W * GRIP.x);
-      posY = Math.round(gy - H * GRIP.y);
-      clRot = th * 180 / Math.PI - LEAN.swing * (1 - e);
-      strandPath(strands[0], gx, gy, ax, ay, 0.015);
-      if (t > SHOOT + SWING + SETTLE) return endTravel(tr);
-      return true;
-    }
-
-    if (tr.mode === 'descend') {
-      k = clamp(t / 400, 0, 1);
-      e = 1 - Math.pow(1 - k, 3);
-      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * e);
-      posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * e);
-      gx = posX + W * GRIP.x; gy = posY + H * GRIP.y;
-      strandPath(strands[0], gx, gy, gx + 12, 0, 0.02);   /* the line ends at the screen edge */
-      showStrand(strands[0], true);
-      if (t > 440) return endTravel(tr);
-      return true;
-    }
-
-    if (tr.mode === 'walk') {
-      var dur = clamp(Math.abs(tr.x1 - tr.x0) * 1.8, 220, 520);
-      var crawl = Math.max(60, dur - 150);
-      k = clamp(t / crawl, 0, 1);
-      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * k);
-      posY = Math.round(tr.walkY + (tr.y0 - tr.walkY) * 0);
-      if (t > crawl) {
-        /* the last 150ms pulls him up onto the edge from the crawl line */
-        var k3 = clamp((t - crawl) / 150, 0, 1);
-        var e3 = 1 - Math.pow(1 - k3, 3);
-        posY = Math.round(tr.walkY + (tr.y1 - tr.walkY) * e3);
-        posX = Math.round(tr.x1);
-        if (k3 >= 1) return endTravel(tr);
-      }
-      return true;
-    }
-
-    if (tr.mode === 'hop') {
-      k = clamp(t / 280, 0, 1);
-      e = 1 - Math.pow(1 - k, 2);
-      var bulge = Math.min(60, Math.abs(tr.x1 - tr.x0) * 0.22 + 18);
-      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * e);
-      posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * e - Math.sin(k * Math.PI) * bulge);
-      if (t > 300) return endTravel(tr);
-      return true;
-    }
-
-    /* shuffle: the target is right next to him, so he just shifts */
-    k = clamp(t / 140, 0, 1);
-    posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * k);
-    posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * k);
-    if (t > 160) return endTravel(tr);
+    var t = now - tr.t0, k, e, dur;
+    if (tr.mode === 'shuffle') dur = 150;
+    else if (tr.mode === 'walk') dur = clamp(Math.abs(tr.x1 - tr.x0) * 1.8, 240, 560);
+    else if (tr.mode === 'hop') dur = 300;
+    else if (tr.mode === 'descend') dur = 420;
+    else dur = 780;
+    k = clamp(t / dur, 0, 1);
+    e = (tr.mode === 'hop' || tr.mode === 'shuffle') ? 1 - Math.pow(1 - k, 2) : 1 - Math.pow(1 - k, 3);
+    /* his fist rides the drawn line, so the thread is always under his hand */
+    var pt = curveAt(tr.hx0, tr.hy0, tr.hx1, tr.hy1, tr.bow, e);
+    posX = Math.round(pt[0] - W * GRIP.x);
+    posY = Math.round(pt[1] - H * GRIP.y);
+    /* he hangs from that fist and leans into the ride, back to upright at both ends */
+    var dirx = tr.hx1 === tr.hx0 ? 0 : (tr.hx1 > tr.hx0 ? 1 : -1);
+    clRot = dirx * LEAN.hang * Math.sin(Math.PI * k);
+    strandPath(strands[0], tr.hx0, tr.hy0, tr.hx1, tr.hy1, tr.bow);
+    showStrand(strands[0], true);
+    if (t > dur) return endTravel(tr);
     return true;
   }
 
   /* ---------- the explain: three strands onto the card and a faint web over it ---------- */
   function explain(now) {
+    holdUntil = 0;
     var p = perches[actIdx];
     if (!p) return;
     var y = window.pageYOffset;
@@ -3650,6 +3665,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   function fadeWeb(now) {
+    if (holdUntil) {
+      if (now >= holdUntil) { holdUntil = 0; showStrand(strands[0], false); }
+      else if (strands[0].on) strands[0].g.style.opacity = String((0.12 + 0.88 * ((holdUntil - now) / 1100)).toFixed(3));
+    }
     for (var i = 0; i < strands.length; i++) {
       var s = strands[i];
       if (!s.on || !s.at) continue;
@@ -3919,7 +3938,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       pose('descend');
       clRot = -LEAN.descend;
       var gf = handPt();
-      strandPath(strands[0], gf[0], gf[1], gf[0] + 12, 0, 0.02);
+      strandPath(strands[0], gf[0], gf[1], gf[0], -6, 0);
       showStrand(strands[0], true);
       overhead = true;
       st = 'fly';
@@ -3947,7 +3966,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (!sayShown && lastSaid !== actIdx && idleFor > SETTLE_AFTER && arrivedAt === actIdx && !oncePose) settle();
       /* the web exists only while he is shooting it or riding it - never a leftover */
       if (sayShown && sayPose === 'explain') explain(now);
-      else if (!travel && !overhead && strands[0].on) webClear();
+      else if (!travel && !overhead && !holdUntil && strands[0].on) webClear();
       if (sayShown) placeSay(posX, posY);
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
@@ -3958,7 +3977,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           pose('descend');
           clRot = -LEAN.descend;
           var g2 = handPt();
-          strandPath(strands[0], g2[0], g2[1], g2[0] + 16, -30, 0.02);
+          strandPath(strands[0], g2[0], g2[1], g2[0], -6, 0);
           showStrand(strands[0], true);
           overhead = true;
         } else {

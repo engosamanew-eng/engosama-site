@@ -2750,12 +2750,16 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
   /* lying is only honest where a surface is under him: on a wide card or a section
      rule yes, in the margin over a rail no */
+  function onRailLedge() {
+    var p = perches[actIdx];
+    return !!(p && p.rail);
+  }
   function lieOK() {
     /* a surface is anything with something under his body: a wide card edge, a
-       section rule, or any width above 900 where the cards are wide enough. The
-       bug was him lying over empty space, not him lying on a card. */
+       section rule, the works rail, or any width above 900 where the cards are
+       wide enough. The bug was him lying over empty space, not on a card. */
     if (window.innerWidth >= 900) return true;
-    return onSectionLedge() || onCardLedge();
+    return onSectionLedge() || onCardLedge() || onRailLedge();
   }
 
   function kindOf(p) {
@@ -3072,7 +3076,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     var bestD = 1e9, best = -1, bestVisD = 1e9, bestVis = -1;
     for (var k = 0; k < perches.length; k++) {
-      if (perches[k].rail) continue;
+      /* the rail is a real ledge with a drawn edge under it, and below 720 it is
+         the only one that is reliably on screen: it competes on its own instead of
+         waiting to be a fallback for a card perch that is never found at this width */
+      if (perches[k].rail && window.innerWidth >= 720) continue;
       /* idle-only ledges are reachable by the hop alone, never by the resolver */
       if (perches[k].idle && k !== idleHome) continue;
       var st = perches[k].top - y;

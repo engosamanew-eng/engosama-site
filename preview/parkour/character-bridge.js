@@ -308,8 +308,12 @@
                  him parked where the page has since scrolled copy under him */
               blocked = f.state;
               var floorAnchor = { y: global.innerHeight, x0: 0, x1: global.innerWidth, kind: 'floor' };
-              var fb = clearSpot(floorAnchor, sz, SPRITES.SIT[0], lastGood ? lastGood.x : x, copy, f.face);
-              if (fb) { x = fb.x; y = fb.y; src = SPRITES.SIT[0]; }
+              /* he keeps breathing while he waits: the three sitting frames have
+                 the same painted extent within 2px, so cycling them cannot move
+                 him onto anything the clear-spot test approved */
+              var still = SPRITES.SIT[Math.floor(Date.now() / 450) % SPRITES.SIT.length];
+              var fb = clearSpot(floorAnchor, sz, still, lastGood ? lastGood.x : x, copy, f.face);
+              if (fb) { x = fb.x; y = fb.y; src = still; }
               else if (lastGood) { x = lastGood.x; y = lastGood.y; src = lastGood.src; }
               else { x = Math.max(0, Math.min(global.innerWidth - sz.w, Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)))); y = pp.y - sz.h; }
             }

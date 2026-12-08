@@ -158,6 +158,12 @@
     box-shadow:0 34px 70px -34px #000,inset 0 1px 0 rgba(255,255,255,.06)}
   .vframe video{display:block;width:100%;height:auto;aspect-ratio:852/480;border-radius:15px;
     background:#ECECEC;object-fit:cover}
+  /* the browser paints its own mute badge on the clip's corner, on top of the 3D
+     badge. The clip is silent, so the browser's controls have nothing to say. */
+  .vframe video::-webkit-media-controls,.vframe video::-webkit-media-controls-panel,
+  .vframe video::-webkit-media-controls-enclosure,.vframe video::-webkit-media-controls-mute-button,
+  .vframe video::-webkit-media-controls-volume-slider,.vframe video::-webkit-media-controls-play-button,
+  .vframe video::-webkit-media-controls-start-playback-button{display:none!important;opacity:0!important}
   .frame.has-video .fstack,.frame.has-video .flook{display:none}
   .frame.has-video .badge3d{top:calc(26% + 8px)}
   /* the portrait dissolves into the page on all four sides, so no straight image
@@ -817,7 +823,7 @@ body[data-weather="cold"] .g2{opacity:.8}
         <div class="vframe" id="vframe">
           <video id="heroTurn" class="hturn" src="hero-video/head-turn.mp4"
                  poster="hero-video/head-turn-poster.jpg"
-                 autoplay muted loop playsinline preload="auto" disablepictureinpicture
+                 autoplay loop playsinline preload="auto" disablepictureinpicture
                  aria-label="صورة أسامة"></video>
         </div>
         <div class="badge3d">3D</div>
@@ -836,7 +842,7 @@ body[data-weather="cold"] .g2{opacity:.8}
       <div class="float f2"><b>4</b> خدمات أساسية</div>
       <div class="hint">
         <svg viewBox="0 0 24 24" fill="none" stroke="#C8FF3D" stroke-width="2"><path d="M4 3l7 17 2.5-6.5L20 11z"/></svg>
-        حرّك الماوس — بيتحرك معاك
+        بيلفّ ٣٦٠° — من كل ناحية
       </div>
       <div class="talkwrap">
           <button class="talkbtn" type="button" id="talkBtn">🔊 خلّيه يكلّمك</button>
@@ -925,7 +931,7 @@ body[data-weather="cold"] .g2{opacity:.8}
       <div class="cat-h"><span class="cat-n lat">05</span><h3>البورتريه <bdi dir="ltr">3D</bdi></h3><span class="cat-c">تفاعلي</span></div>
       <button class="pcard" type="button" data-portrait="1" data-mood="playful">
         <img src="hero-frames/left/head/f01.webp" alt="البورتريه التفاعلي">
-        <span class="pt"><b>البورتريه اللي بيتحرك معاك</b><i>نفس البورتريه اللي فوق: ٦٠ فريم لفة راس حقيقية، بيتحرك مع الماوس واللمس. اضغط تجرّبه في عارض كبير.</i></span>
+        <span class="pt"><b>البورتريه اللي بيتحرك معاك</b><i>٦٠ فريم لفة راس حقيقية، بيتحرك مع الماوس واللمس. اضغط تجرّبه في عارض كبير.</i></span>
         <span class="pgo">←</span>
       </button>
     </div>
@@ -2157,12 +2163,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (b) ask(b.getAttribute('data-q'));
   });
 
-  /* the hint under the portrait speaks the device's language */
+  /* the hint under the portrait says what the clip actually does: it turns, on
+     its own, with no mouse and no finger involved */
   (function(){
     var h = document.querySelector('.stage .hint') || document.querySelector('.hint');
     if (!h) return;
-    var touchOnly = window.matchMedia && window.matchMedia('(hover:none)').matches;
-    var txt = touchOnly ? ' حرّك صباعك يمين وشمال — بيتحرك معاك' : ' حرّك الماوس — بيتحرك معاك';
+    var txt = ' بيلفّ ٣٦٠° — من كل ناحية';
     for (var i = h.childNodes.length - 1; i >= 0; i--) {
       if (h.childNodes[i].nodeType === 3 && h.childNodes[i].textContent.trim()) { h.childNodes[i].textContent = txt; break; }
     }
@@ -5068,8 +5074,15 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (!v) return;
     var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     if (rm && rm.matches) { v.removeAttribute('autoplay'); try { v.pause(); } catch (e) {} return; }
+    /* the file carries no audio track, so it plays unmuted and the browser
+       draws no mute badge on the card. If a browser still refuses to start it,
+       fall back to a muted start rather than leaving a frozen poster. */
     var p = v.play();
-    if (p && p.catch) p.catch(function () {});
+    if (p && p.catch) p.catch(function () {
+      v.muted = true;
+      var q = v.play();
+      if (q && q.catch) q.catch(function () {});
+    });
   })();
 </script>
 </body>

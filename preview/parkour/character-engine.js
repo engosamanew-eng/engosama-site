@@ -188,6 +188,11 @@
     var ty = this.state === 'SLEEP' ? 0 : clamp((this.mouse.y - hy) / 400, -1, 1);
     this.gaze.x += (tx - this.gaze.x) * this.cfg.mouseSpring * dt;
     this.gaze.y += (ty - this.gaze.y) * this.cfg.mouseSpring * dt;
+    /* he turns to what he is looking at: with flat frames the gaze can only show as
+       the artwork mirroring, so the face follows the gaze, not only the velocity */
+    if (this.mouse.x > -999 && this.state !== 'SLEEP' && Math.abs(this.gaze.x) > 0.12) {
+      this.face = this.gaze.x > 0 ? 1 : -1;
+    }
   };
 
   CharacterEngine.prototype._frameOf = function (state, seconds) {

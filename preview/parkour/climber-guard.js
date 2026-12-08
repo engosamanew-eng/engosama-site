@@ -179,6 +179,29 @@
     return best;
   }
 
+  /* is a real edge directly under his feet right now? Read from what is drawn,
+     not from what was intended: his feet on an element edge, his box inside that
+     edge's span, and the scale he is drawn at one the edge can hold. A clear run
+     of empty space is not a perch. */
+  function onRealEdge(x, y, w, h, sc) {
+    var edges = edgePerches(w, h), feet = y + h, tol = 3, i;
+    for (i = 0; i < edges.length; i++) {
+      var e = edges[i];
+      if (Math.abs(feet - e.edge) > tol) continue;
+      if (e.s + 0.001 < sc) continue;
+      var from = Math.max(2, e.x), to = Math.min(window.innerWidth - 2, e.x2);
+      if (x + w * sc < from - 2 || x > to + 2) continue;
+      return true;
+    }
+    var sy = window.pageYOffset;
+    for (i = 0; i < perches.length; i++) {
+      var pp = perches[i];
+      if (!pp || typeof pp.top !== 'number') continue;
+      if (Math.abs(feet - (pp.top - sy)) <= tol) return true;
+    }
+    return false;
+  }
+
   function clearSpot(x, y, w, h) {
     if (!boxHitsText(x, y, w, h)) return x;
     var vw = window.innerWidth;
@@ -828,7 +851,8 @@
        clear the header is the scaled one, not the raw box top */
     var gateTop = gateY + bh * (1 - (fitScale || 1));
     stageOn = drawOp > 0 && gateTop >= bandTop - 1 && gateY + bh <= bandBot + 1
-              && gateX + bw > 0 && gateX < window.innerWidth;
+              && gateX + bw > 0 && gateX < window.innerWidth
+              && onRealEdge(gateX, gateY, bw, bh, fitScale || 1);
     if (!stageOn) {
       drawOp = 0;
       /* the portrait speaks on a phone: the bubble stays even though he is not drawn */

@@ -219,6 +219,9 @@
   var fitScale = 1;   /* how much he shrinks to fit the perch he is on */
   /* the unit gate: pose, strand and bubble are one thing, on or off together */
   var stageOn = false;
+  /* the last edge he actually stood on: the idle poses keep him there instead of
+     drifting to the margin when a pose change finds no clear spot */
+  var lastPerch = null;
   /* he is the only way into the chat, so he has to read as a person at a glance:
      twice the old size on a phone, larger again on desktop */
   function sizeUp() {
@@ -810,9 +813,12 @@
        header, above the fold edge. The rail lip wins when it fits, otherwise the
        next real edge down. Pose, strand and bubble all read from this target, so
        they move with him as one unit. */
-    if (!travel && (cur === 'rest' || cur === 'sit')) {
+    /* every pose that stands or sits keeps the edge: a pose change must not lift
+       him off the rail while a visitor is reading */
+    if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
-      if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; }
+      if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; lastPerch = { x: tx, y: ty, s: fitScale }; }
+      else if (lastPerch) { tx = lastPerch.x; ty = lastPerch.y; fitScale = lastPerch.s; }
       else { fitScale = 1; }
     }
 
@@ -836,6 +842,8 @@
          so he keeps standing on something real instead of lying on the words */
       var alt = clearPerch(curPose, bw, bh, posX, posY);
       if (!alt) alt = clearBand(bw, bh);
+      /* still nothing: hold the last edge rather than sliding off it */
+      if (!alt && lastPerch) alt = { x: lastPerch.x, y: lastPerch.y };
       if (alt) { drawX = alt.x; drawY = alt.y; }
       else { drawOp = 0; }
     } else {

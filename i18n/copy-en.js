@@ -293,7 +293,7 @@ window.SITE_EN = {
   "دي الإعلانات. اللي يعجبك قولّي، وأقولك يتعمل في قد إيه.": "These are the ads. Tell me which one you like and I'll tell you how long one takes to make.",
   "عايز إعلان يوقف السكرول؟ ده اللي بعمله.": "Want an ad that stops the scroll? That's what I do.",
   "دي التايبوغرافي، الحركة من الحروف نفسها. تعال اسألني عليها.": "This is the type work. The motion comes out of the letters themselves. Ask me about it.",
-  "الكلام هنا بيتحرك بدل ما يتقري. تحب أوريك؟": "The words move instead of getting read. Want to see?",
+  "الكلام هنا بيتحرك بدل ما بيتقري. تحب أوريك؟": "The words move instead of getting read. Want to see?",
   "ده الشغل المطبوع، شهادات وبوسترات بهوية واحدة. تعال اسألني عليه.": "This is the print work. Certificates and posters, all one identity. Ask me about it.",
   "الهوية على الورق كمان، مش على الشاشة بس.": "The identity on paper too, not just on a screen.",
   "البورتريه ده بيتحرك معاك. جرّبه، وبعدين اسألني إزاي اتعمل.": "This portrait moves with you. Try it, then ask me how I built it.",
@@ -347,4 +347,19 @@ window.SITE_EN_QUERIES = {
   'talk|call|meet|contact|whatsapp|reach|speak|chat': 'ممكن نتكلم؟',
   'service|services|what do you do|offer|specialis|specializ': 'بتعمل ايه؟',
   'video|reel|edit|animat|motion|project|design': 'بتعمل ايه؟'
+};
+
+
+/* the head a shared link reads: these eight swap with the page language and are
+   restored to the Arabic originals when the page goes back, so a link to the
+   English page previews in English and an Arabic link previews in Arabic */
+window.SITE_EN_META = {
+  'description': 'Motion graphics and editing for social ads and brands — from the idea and the script to a video ready to post. Osama Abdelnasser, Egypt.',
+  'og:site_name': 'Osama Abdelnasser',
+  'og:title': 'Osama Abdelnasser — Motion Designer',
+  'og:description': 'Motion graphics and editing for social ads and brands, from the idea to a video ready to post. Selected work, open for new projects.',
+  'og:image:alt': 'Osama Abdelnasser, motion designer and editor in Egypt.',
+  'twitter:title': 'Osama Abdelnasser — Motion Designer',
+  'twitter:description': 'Motion graphics and editing for social ads and brands, from the idea to a video ready to post. Selected work, open for new projects.',
+  'twitter:image:alt': 'Osama Abdelnasser, motion designer and editor in Egypt.'
 };

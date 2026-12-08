@@ -2578,7 +2578,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R';
   var wantX = 0, wantY = 0, wantAtt = false, wantIdx = -1;
   var lastSaid = -1, said = { work: 0, video: 0, person: 0 };
-  var sayTimer = 0, sayShown = false;
+  var sayTimer = 0, sayShown = false, sayPlaced = true;
   var lastScrollAt = 0, lastY = window.pageYOffset, sitTimer = 0;
   var oncePose = null, onceUntil = 0, arrivedAt = -1, strandBox = null;
 
@@ -2623,6 +2623,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var b = nodes[i].getBoundingClientRect();
       if (b.width < 140 || b.height < 110) continue;
       if (nodes[i].tagName === 'SECTION' && (b.width < 200 || b.height < 320)) continue;
+      var guard = null;
       if (narrow && nodes[i].tagName === 'SECTION') {
         var top = b.top + window.pageYOffset, blocked = false;
         for (var ct = 0; ct < cardTops.length; ct++) {
@@ -2630,11 +2631,37 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           if (gap2 > -8 && gap2 < 150) { blocked = true; break; }
         }
         if (blocked) continue;
+        /* the paragraph that introduces this section sits above its top edge,
+           and standing on the edge plants his body across it. That paragraph is
+           a keep-out as hard as a badge, so the margin wins over the middle */
+        guard = [];
+        var gsib = nodes[i].previousElementSibling, gsteps = 0;
+        while (gsib && gsteps < 2 && guard.length < 4) {
+          if (gsib.querySelectorAll) {
+            var gps = gsib.querySelectorAll('p');
+            for (var gp = 0; gp < gps.length; gp++) {
+              var gb = gps[gp].getBoundingClientRect();
+              if (gb.width < 60 || gb.height < 8) continue;
+              guard.push({ l: gb.left + window.pageXOffset, t: gb.top + window.pageYOffset,
+                           r: gb.right + window.pageXOffset, b: gb.bottom + window.pageYOffset });
+            }
+          }
+          gsib = gsib.previousElementSibling; gsteps++;
+        }
+        var ownP = nodes[i].querySelector('p');
+        if (ownP) {
+          var ob = ownP.getBoundingClientRect();
+          if (ob.width >= 60 && ob.height >= 8) {
+            guard.push({ l: ob.left + window.pageXOffset, t: ob.top + window.pageYOffset,
+                         r: ob.right + window.pageXOffset, b: ob.bottom + window.pageYOffset });
+          }
+        }
       }
       perches.push({
         node: nodes[i],
         top: b.top + window.pageYOffset, bottom: b.bottom + window.pageYOffset,
-        left: b.left + window.pageXOffset, right: b.right + window.pageXOffset
+        left: b.left + window.pageXOffset, right: b.right + window.pageXOffset,
+        guard: guard
       });
     }
     /* the works rail is his last ledge: it is always inside the viewport even
@@ -2695,6 +2722,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var n = 0;
     for (var i = 0; i < badges.length; i++) {
       var f = badges[i], ft = f.t - scroll, fb = f.b - scroll;
+      if (f.l < x + w && f.r > x && ft < y + h && fb > y) {
+        n += (Math.min(f.r, x + w) - Math.max(f.l, x)) * (Math.min(fb, y + h) - Math.max(ft, y));
+      }
+    }
+    return n;
+  }
+
+  function guardOverlap(x, y, w, h, scroll, g) {
+    var n = 0;
+    if (!g) return 0;
+    for (var i = 0; i < g.length; i++) {
+      var f = g[i], ft = f.t - scroll, fb = f.b - scroll;
       if (f.l < x + w && f.r > x && ft < y + h && fb > y) {
         n += (Math.min(f.r, x + w) - Math.max(f.l, x)) * (Math.min(fb, y + h) - Math.max(ft, y));
       }
@@ -2788,7 +2827,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var inA = faceOverlap(tx, ty, bw, bh, y);
         /* a badge or a caption is a hard stop: no amount of text overlap
            buys a spot that covers what a viewer reads */
-        var cost = obsArea(tx, ty, bw, bh) * 60 + tov * 90 + inA * 6 + bdg * 4000;
+        /* the section's own intro paragraph is the hard stop this perch exists
+           under: any spot that covers it loses to a margin that does not */
+        var gv = guardOverlap(tx, ty, bw, bh, y, p.guard);
+        var cost = obsArea(tx, ty, bw, bh) * 60 + tov * 90 + inA * 6 + bdg * 4000 + gv * 20000;
         if (cost < bestCost) { bestCost = cost; best = { x: tx, y: ty, edgeY: edgeY, idx: i, text: tov, badge: bdg }; }
         if (cost === 0) return best;
       }
@@ -3330,6 +3372,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var ib = introEl.getBoundingClientRect();
       if (ib.width > 4 && ib.bottom > 0 && ib.top < vh) live.push({ l: ib.left, t: ib.top, r: ib.right, b: ib.bottom });
     }
+    /* any paragraph on screen is a hard stop for the bubble: a bubble over copy
+       is worse than no bubble, so it waits instead of covering the sentence */
+    var pvAll = document.querySelectorAll('p');
+    for (var pv = 0; pv < pvAll.length; pv++) {
+      var pbr = pvAll[pv].getBoundingClientRect();
+      if (pbr.width < 40 || pbr.height < 6 || pbr.bottom < 0 || pbr.top > vh) continue;
+      live.push({ l: pbr.left, t: pbr.top, r: pbr.right, b: pbr.bottom });
+    }
     var best = null, bestCost = 1e9, bestFree = null, bestFreeCost = 1e9;
     for (var i = 0; i < cand.length; i++) {
       var cx = clamp(cand[i][0], 8, vw - bw - 8);
@@ -3347,12 +3397,17 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (card) cost += area(cx, cy, bw, bh, card.l, card.t, card.r - card.l, card.b - card.t);
       /* a bubble far from his head reads as a bug: keep it near the speaker */
       var dy = Math.abs((cy + bh) - Y);
+      /* a far spot that covers nothing still beats a near one that covers the copy:
+         distance costs, but it no longer disqualifies a clear place to stand */
+      var freeCost = cost + Math.max(0, dy - 90) * 60;
       cost += (dy > 140 ? 1e9 : 0) + Math.max(0, dy - 90) * 60;
       if (cost < bestCost) { bestCost = cost; best = [cx, cy]; }
       /* a spot that touches nothing beats a nearer one that covers the counter */
-      if (hardA === 0 && hardB === 0 && cost < bestFreeCost) { bestFreeCost = cost; bestFree = [cx, cy]; }
+      if (hardA === 0 && hardB === 0 && freeCost < bestFreeCost) { bestFreeCost = freeCost; bestFree = [cx, cy]; }
     }
     if (bestFree) best = bestFree;
+    /* no spot clear of the copy on screen: the bubble waits, the sentence stays readable */
+    if (!bestFree) { sayPlaced = false; sayHide(); return; }
     say.style.left = Math.round(best[0]) + 'px';
     say.style.top = Math.round(best[1]) + 'px';
     /* clamp on every side, twice, re-reading between passes: one pass with a
@@ -3369,6 +3424,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       say.style.top = Math.round(best[1] + dy2) + 'px';
       best[0] += dx; best[1] += dy2;
     }
+    sayPlaced = true;
   }
 
   function sayHide() {
@@ -3445,6 +3501,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     say.style.visibility = 'hidden';
     say.style.opacity = '0';
     placeSay(posX, posY);
+    /* if no spot cleared the copy, the bubble stays hidden: showing it at the old
+       position would put it straight back over the sentence */
+    if (!sayPlaced) { return; }
     say.style.visibility = 'visible';
     say.style.opacity = '1';
     sayShown = true;

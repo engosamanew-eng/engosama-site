@@ -575,3 +575,34 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
+
+/* the eight head tags a shared link reads follow the page language. The Arabic
+   originals are captured once and put back byte for byte, so flipping back to
+   Arabic leaves the head exactly as it shipped. */
+(function () {
+  'use strict';
+  var M = window.SITE_EN_META;
+  if (!M) return;
+  var nodes = {}, orig = {}, k;
+  function findTag(key) {
+    return document.querySelector('meta[name="' + key + '"]') ||
+           document.querySelector('meta[property="' + key + '"]');
+  }
+  for (k in M) {
+    if (!Object.prototype.hasOwnProperty.call(M, k)) continue;
+    var el = findTag(k);
+    if (!el) continue;
+    nodes[k] = el;
+    orig[k] = el.getAttribute('content') || '';
+  }
+  function sync() {
+    var en = document.documentElement.lang === 'en';
+    for (var key in nodes) {
+      var v = en ? M[key] : orig[key];
+      if (nodes[key].getAttribute('content') !== v) nodes[key].setAttribute('content', v);
+    }
+  }
+  sync();
+  try { new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+  document.addEventListener('click', function () { setTimeout(sync, 0); }, true);
+})();

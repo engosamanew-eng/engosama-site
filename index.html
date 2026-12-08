@@ -2705,6 +2705,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return !p.rail && p.node && p.node.tagName !== 'SECTION';
   }
 
+  function onSectionLedge() {
+    var p = perches[actIdx];
+    return !!(p && p.node && p.node.tagName === 'SECTION');
+  }
+  /* lying is only honest where a surface is under him: on a wide card or a section
+     rule yes, in the margin over a rail no */
+  function lieOK() { return window.innerWidth >= 900 ? true : onSectionLedge(); }
+
   function kindOf(p) {
     var n = p.node;
     if (n.classList.contains('frame')) return 'person';
@@ -3661,8 +3669,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* the lying frame is wide and flat. On a card it lands across the poster
          faces next to him, so on a card he sits; on a section rule or the rail
          it has a real surface under it and he sleeps. */
-      else if (idleFor > SLEEP_AT && (window.innerWidth >= 900 || !onCardLedge())) { pose('sleep'); wasAsleep = true; }
-      else if (idleFor > BLANKET_AT) { pose('blanket'); }
+      /* a lying frame needs a surface under it. At narrow widths he lies only on a
+         section rule: on the rail or over the cards there is nothing under him, and
+         a figure lying in mid-air reads as a broken still, which is what a client
+         sees first. He sits instead. */
+      else if (idleFor > SLEEP_AT && lieOK()) { pose('sleep'); wasAsleep = true; }
+      else if (idleFor > BLANKET_AT && lieOK()) { pose('blanket'); }
       else if (idleFor > REST6) { pose(window.innerWidth >= 900 ? 'sitR' : 'sit'); }
       else if (sayShown) { if (sayPose) pose(sayPose); }
       else if (moving) { pose('land'); clRot = 0; }

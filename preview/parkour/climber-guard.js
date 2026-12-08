@@ -796,7 +796,10 @@
        switch, because a bubble with no speaker under it reads as a bug. */
     var bandTop = topLimit(), bandBot = window.innerHeight;
     var gateX = travel ? posX : drawX, gateY = travel ? posY : drawY;
-    stageOn = drawOp > 0 && gateY >= bandTop - 1 && gateY + bh <= bandBot + 1
+    /* the box he is drawn in is scaled about his feet, so the top that has to
+       clear the header is the scaled one, not the raw box top */
+    var gateTop = gateY + bh * (1 - (fitScale || 1));
+    stageOn = drawOp > 0 && gateTop >= bandTop - 1 && gateY + bh <= bandBot + 1
               && gateX + bw > 0 && gateX < window.innerWidth;
     if (!stageOn) {
       drawOp = 0;

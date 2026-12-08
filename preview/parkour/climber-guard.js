@@ -78,21 +78,36 @@
     }
     return null;
   }
-  /* perches by geometry: a perch is a real element edge, not a coordinate.
-     The rail's own lip is the edge he belongs on, and every wide block gives a
-     usable top edge when the rail is out of reach. Feet sit exactly on the edge,
-     and the x is the closest clear spot inside that edge, so the pose, the
-     strand and the bubble all move as one unit with him. */
+  /* where his box may start: below the sticky header, whatever its height is at
+     this width, and never under it. A character whose head slides behind the bar
+     reads as a broken page, so the limit is measured, not assumed. */
+  function topLimit() {
+    var h = document.querySelector('header');
+    if (!h) return TOPMIN;
+    var cs = getComputedStyle(h);
+    if (cs.position !== 'sticky' && cs.position !== 'fixed') return TOPMIN;
+    var b = h.getBoundingClientRect();
+    if (b.height <= 0) return TOPMIN;
+    return Math.max(TOPMIN, Math.round(b.bottom) + 4);
+  }
+  /* perches by geometry: a perch is a real element edge, not a coordinate. Feet
+     sit exactly on the edge, the x is the closest clear spot inside that edge,
+     and the pose, the strand and the bubble all read from this one target. */
   function edgePerches(w, h) {
     var sel = '#work [data-wk-rail], #work .wcard, .shot, hr, footer, .srv, section';
-    var els = document.querySelectorAll(sel), out = [];
+    var els = document.querySelectorAll(sel), out = [], top = topLimit(), vh = window.innerHeight;
     for (var i = 0; i < els.length; i++) {
       var b = els[i].getBoundingClientRect();
       if (b.width < w + 60) continue;
-      var yt = b.top - h, yb = b.bottom - h;
-      if (yt >= TOPMIN && yt <= window.innerHeight - BOTMAX) out.push({ x: b.left, x2: b.right, y: yt });
-      if (yb >= TOPMIN && yb <= window.innerHeight - BOTMAX) out.push({ x: b.left, x2: b.right, y: yb });
+      var isRail = !!(els[i].matches && els[i].matches('#work [data-wk-rail]'));
+      var cands = [b.top - h, b.bottom - h];
+      for (var c = 0; c < cands.length; c++) {
+        var y = cands[c];
+        if (y < top || y + h > vh - BOTMAX) continue;
+        out.push({ x: b.left, x2: b.right, y: y, rail: isRail });
+      }
     }
+    out.sort(function (a, b2) { return (b2.rail ? 1 : 0) - (a.rail ? 1 : 0) || a.y - b2.y; });
     return out;
   }
   function clearPerch(pose, w, h, curX, curY) {
@@ -102,16 +117,19 @@
       e = edges[i];
       var from = Math.max(2, e.x), to = Math.min(window.innerWidth - 2 - w, e.x2 - w);
       if (to < from) continue;
-      var cx = Math.min(Math.max(curX, from), to);
+      var cx = Math.min(Math.max(curX, from), to), hit = null;
       for (var step = 0; step <= to - from; step += 8) {
         x = cx + step;
         if (x > to) x = cx - step;
         if (x < from || x > to) continue;
         if (boxHitsText(x, e.y, w, h)) continue;
-        d = Math.abs(e.y - curY) + Math.abs(x - curX) * 0.3;
-        if (d < bestD) { bestD = d; best = { x: x, y: e.y }; }
+        hit = x;
         break;
       }
+      if (hit === null) continue;
+      d = Math.abs(e.y - curY) + Math.abs(hit - curX) * 0.3;
+      if (d < bestD) { bestD = d; best = { x: hit, y: e.y }; }
+      if (e.rail) return best;      /* the lip wins whenever it fits */
     }
     if (best) return best;
     for (k = 0; k < perches.length; k++) {
@@ -121,7 +139,7 @@
       var nb = nudgeClear(t.x, t.y, w, h);
       if (!nb) continue;
       t = { x: nb.x, y: nb.y };
-      if (t.y < TOPMIN || t.y > window.innerHeight - BOTMAX) continue;
+      if (t.y < topLimit() || t.y > window.innerHeight - BOTMAX) continue;
       if (t.x < 0 || t.x + w > window.innerWidth) continue;
       if (boxHitsText(t.x, t.y, w, h)) continue;
       var dd = Math.abs(t.y - curY) + Math.abs(t.x - curX) * 0.3;
@@ -728,13 +746,14 @@
       }
     }
 
+    var topLim = topLimit();
     tx = clamp(tx, 2, window.innerWidth - bw - 2);
-    ty = clamp(ty, TOPMIN, vh - BOTMAX);
-    /* a perch is a real element edge, not a coordinate: when he is standing, the
-       target snaps to the nearest edge on screen that is clear, so he is never
-       left standing in empty space beside the reel. The pose, the strand and the
-       bubble all read from the same target, so they move with him as one unit. */
-    if (!isAttached && !travel && (cur === 'rest' || cur === 'sit')) {
+    ty = clamp(ty, topLim, vh - BOTMAX);
+    /* a perch is a real element edge, and it must fit: whole box below the sticky
+       header, above the fold edge. The rail lip wins when it fits, otherwise the
+       next real edge down. Pose, strand and bubble all read from this target, so
+       they move with him as one unit. */
+    if (!travel && (cur === 'rest' || cur === 'sit')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
       if (snapE) { tx = snapE.x; ty = snapE.y; }
     }

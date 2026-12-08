@@ -1333,7 +1333,6 @@ body[data-weather="cold"] .g2{opacity:.8}
       if (hd) hd.style.transform = headTf;
       if (bd) bd.style.transform = bodyTf;
     }
-    if (window.__mouthEl) window.__mouthEl.style.transform = 'translate(-50%,-50%) ' + headTf;
     /* the figure keeps its pointer lead through the handover instead of snapping */
     var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
     if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = headTf;
@@ -1924,61 +1923,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      speechSynthesis audio cannot be read back, so the mouth is driven by the
      utterance itself: onboundary fires once per word with its offset, and between
      two words we run an open/close cycle. Rest pose the moment the sentence ends. */
-  var mouth = null, mOn = false, mPhase = 0, mAmp = 0, mRaf = 0, mAudio = false;
-  function mouthInit(){
-    if (mouth) return mouth;
-    var stack = document.getElementById('fstack');
-    if (!stack) return null;
-    mouth = document.createElement('div');
-    mouth.id = 'talkMouth';
-    stack.appendChild(mouth);
-    window.__mouthEl = mouth;
-    return mouth;
-  }
-  function mouthFrame(){
-    if (!mOn) return;
-    mPhase += 0.58;
-    var osc = 0.5 + 0.5 * Math.sin(mPhase);
-    /* with a clip playing the amplitude comes from the clip's own sound: the jaw
-       moves because the audio moves, and a silent moment closes the mouth */
-    if (!mAudio) mAmp *= 0.988;
-    var v = mAmp * (mAudio ? 1 : (0.32 + 0.68 * osc));
-    /* the lips are drawn in one fixed spot, so the patch only belongs on the face
-       while the face is still near the front. Past a quarter turn it fades out
-       completely, which keeps it off the beard and the cheek in profile. */
-    var turn = 0;
-    try { turn = ONE_WAY ? Math.min(1, Math.abs(cur)) : Math.min(1, Math.abs(cur - 0.5) * 2); } catch (e) {}
-    var frontal = Math.max(0, Math.min(1, (0.26 - turn) / 0.26));
-    frontal = frontal * frontal * (3 - 2 * frontal);
-    var faceLeft = ONE_WAY ? (cur > 0.5) : (cur < 0.5);
-    mouth.style.left = (45.5 + (faceLeft ? -5.5 : 5.5) * turn).toFixed(2) + '%';
-    mouth.style.height = (0.5 + v * 2.7 * frontal).toFixed(2) + '%';
-    mouth.style.opacity = ((0.08 + v * 0.86) * frontal).toFixed(2);
-    mRaf = requestAnimationFrame(mouthFrame);
-  }
-  /* preview hook: force the lips open for a visual check (no UI, never called by the page) */
-  window.__mouthPreview = function(on){
-    if (on) { mouthInit(); if (!mouth) return; mOn = true; mAmp = 1; mPhase = 0; cancelAnimationFrame(mRaf); mouthFrame(); }
-    else { mOn = false; if (mouth) { mouth.style.height = '0%'; mouth.style.opacity = '0'; } }
-  };
-  function mouthStart(){
-    mouthInit();
-    if (!mouth) return;
-    mOn = true; mAmp = 1; mPhase = 0;
-    cancelAnimationFrame(mRaf); mouthFrame();
-    var b = document.getElementById('talkBtn');
-    if (b) b.classList.add('playing');
-  }
-  function mouthWord(){ mAmp = 1; }
-  function mouthStop(){
-    mOn = false; cancelAnimationFrame(mRaf);
-    if (mouth) { mouth.style.height = '0%'; mouth.style.opacity = '0'; }
-    var b = document.getElementById('talkBtn');
-    if (b) b.classList.remove('playing');
-  }
-  window.__mouthWord = mouthWord;
-  window.__mouthStart = mouthStart;
-  window.__mouthStop = mouthStop;
 
   /* iOS will not speak until a user gesture has started the engine once, and it
      drops the first utterance if it is still locked. So: unlock on the first tap
@@ -2035,108 +1979,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }, true);
   function clipStop(){
     if (clipCur) { try { clipCur.pause(); clipCur.currentTime = 0; } catch (e) {} clipCur = null; }
-    mouthAudioStop(); mouthStop(); clipBusy(false);
+    clipBusy(false);
   }
-  /* ---------- the mouth is driven by the sound, not by a timer ----------
-     The clip is routed through an AnalyserNode and its RMS sets the openness, with
-     a fast attack and a slow release so it does not chatter on every sample. If
-     the graph cannot be built, or it reads silence for a full second while the
-     clip is playing, the mouth falls back to continuous movement: a frozen jaw on
-     a speaking character is worse than a busy one. */
-  var actx = null, analyser = null, aBuf = null, aRaf = 0, aSilent = 0;
-  function analyserFor(a){
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
-      if (!actx) {
-        actx = new AC();
-        analyser = actx.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.4;
-        aBuf = new Uint8Array(analyser.fftSize);
-      }
-      if (!a.__src) { a.__src = actx.createMediaElementSource(a); a.__src.connect(analyser); analyser.connect(actx.destination); }
-      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
-      return true;
-    } catch (e) { return false; }
-  }
-  function mouthLoop(){
-    if (!mOn || !analyser || !clipCur) { mAudio = false; return; }
-    analyser.getByteTimeDomainData(aBuf);
-    var sum = 0;
-    for (var i = 0; i < aBuf.length; i++) { var d = (aBuf[i] - 128) / 128; sum += d * d; }
-    var rms = Math.sqrt(sum / aBuf.length);
-    var target = Math.min(1, rms * 7);
-    mAmp = target > mAmp ? target : mAmp * 0.75 + target * 0.25;   /* fast in, slow out */
-    if (target > 0.03) aSilent = 0; else aSilent += 16;
-    if (aSilent > 1000) { mAudio = false; return; }                 /* silent a full second: back to continuous */
-    mAudio = true;
-    aRaf = requestAnimationFrame(mouthLoop);
-  }
-  function mouthAudioStart(a){
-    if (!analyserFor(a)) { mAudio = false; return; }
-    aSilent = 0;
-    cancelAnimationFrame(aRaf);
-    aRaf = requestAnimationFrame(mouthLoop);
-  }
-  function mouthAudioStop(){ cancelAnimationFrame(aRaf); mAudio = false; }
-
-  /* ---------- the sound toggle: mute for real ---------- */
-  var muted = false;
-  try { muted = localStorage.getItem('osama-site-muted') === '1'; } catch (e) {}
-  function applyMute(){
-    /* a muted page must not look like it is talking: the clip stops and the
-       mouth stops with it, and the control shows which way it is set */
-    if (muted) { try { clipStop(); } catch (e) {} }
-    var b = document.querySelector('.snd');
-    if (b) {
-      /* its own class, not 'on': that one belongs to the page's UI sounds and
-         the two meanings were fighting over the same icon */
-      b.classList.toggle('muted', muted);
-      b.setAttribute('aria-pressed', muted ? 'true' : 'false');
-      b.setAttribute('aria-label', muted ? 'الصوت مقفول' : 'الصوت');
-    }
-    try { localStorage.setItem('osama-site-muted', muted ? '1' : '0'); } catch (e) {}
-  }
-  window.__isMuted = function(){ return muted; };
-  window.__setMuted = function(v){ muted = !!v; applyMute(); };
-  window.__toggleMute = function(){ muted = !muted; applyMute(); return muted; };
-  applyMute();
-  function playClip(url){
-    clipStop();
-    var a = clipEls[url], cold = false;
-    if (!a) {
-      cold = true;
-      a = new Audio();
-      a.preload = 'auto';
-      a.src = url;
-      clipEls[url] = a;
-      a.addEventListener('playing', function(){ clipBusy(false); }, { once: true });
-      a.addEventListener('error', function(){ clipBusy(false); }, { once: true });
-      a.addEventListener('ended', function(){ if (clipCur === a) { clipCur = null; mouthStop(); } });
-    }
-    clipCur = a;
-    if (cold) clipBusy(true);
-    try { a.currentTime = 0; } catch (e) {}   /* a second tap restarts, never layers */
-    /* muted: the words stay available as text, the sound and the mouth do not run */
-    if (muted) { clipCur = null; clipBusy(false); mouthAudioStop(); mouthStop(); return true; }
-    mouthStart();
-    mouthAudioStart(a);
-    var pr = a.play();
-    if (pr && pr.catch) pr.catch(function(){ mouthStop(); clipBusy(false); });
-    return true;
-  }
-  /* prefetch exactly one clip, the greeting, and only after the page is idle */
-  window.addEventListener('load', function(){
-    var M = window.SITE_VOICE || {}, k = Object.keys(M)[0];
-    if (!k) return;
-    var a = new Audio();
-    a.preload = 'auto';
-    a.src = M[k];
-    clipEls[M[k]] = a;
-  });
-  window.__say = function(text){ return speak(text); };
-  window.__mouthMode = function(){ return mAudio ? 'audio' : 'continuous'; };
   window.__clipState = function(){
     return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
                        currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;
@@ -2177,13 +2021,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var u = new SpeechSynthesisUtterance(said);
       u.voice = voice; u.lang = voice.lang || (lang === 'ar' ? 'ar-EG' : 'en-US');
       u.rate = 0.90; u.pitch = 0.80;   /* deep, unhurried: documentary narration */
-      u.onstart = mouthStart;
-      u.onboundary = function(){ mouthWord(); };
-      u.onend = mouthStop;
-      u.onerror = mouthStop;
       try { window.speechSynthesis.resume(); } catch (e) {}
       window.speechSynthesis.speak(u);
-      mouthStart();                 // some engines start late; keep the lips moving with the voice
       setTimeout(function(){
         var ss = window.speechSynthesis;
         if (ss.speaking || ss.pending) { tries = 0; return; }
@@ -2202,7 +2041,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     } catch (e) { return false; }
   }
   var EN_FALLBACK_EN = 'I am not sure about that one. Message Osama on WhatsApp and he will answer you directly.';
-  window.__hush = function(){ try{ window.speechSynthesis.cancel(); }catch(e){} mouthStop(); };
+  window.__hush = function(){ try{ window.speechSynthesis.cancel(); }catch(e){} };
   window.__speak = speak;
   if (vBtn) vBtn.addEventListener('click', function(){
     if (arVoices.length < 2) return;
@@ -2855,6 +2694,33 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var clRot = 0, st = 'idle', overhead = false;
   var SLEEP_AFTER = 10000;
 
+  /* One image cannot dissolve into the next, so the frame that is leaving stays
+     under the new one for the length of the step and fades out: two sprite frames
+     become a dissolve instead of a cut, which is as fluid as a 12fps source gets. */
+  var clB = null;
+  function setFrame(src) {
+    if (!cl || !src || cl.src === src) return;
+    if (!clB) {
+      clB = document.createElement('img');
+      clB.id = 'climberB';
+      clB.alt = '';
+      clB.setAttribute('aria-hidden', 'true');
+      clB.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none';
+      cl.parentNode.insertBefore(clB, cl.nextSibling);
+    }
+    clB.src = cl.src;
+    clB.style.transition = 'none';
+    clB.style.opacity = '1';
+    cl.style.transition = 'none';
+    cl.style.opacity = '0';
+    cl.src = src;
+    requestAnimationFrame(function () {
+      cl.style.transition = 'opacity 90ms linear';
+      clB.style.transition = 'opacity 90ms linear';
+      cl.style.opacity = '1';
+      clB.style.opacity = '0';
+    });
+  }
   function pad(i) { return (i < 10 ? '0' : '') + i; }
   function srcOf(name, i) {
     var p = P[name];
@@ -2873,7 +2739,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R', idleHome = -1;
   var wantX = 0, wantY = 0, wantAtt = false, wantIdx = -1;
   var lastSaid = -1, said = { work: 0, video: 0, person: 0 };
-  var sayTimer = 0, sayShown = false, sayPlaced = true;
+  var sayTimer = 0, sayShown = false, sayPlaced = true, spokeOnce = false;
   var lastScrollAt = 0, lastY = window.pageYOffset, sitTimer = 0;
   var oncePose = null, onceUntil = 0, arrivedAt = -1, strandBox = null;
 
@@ -3400,6 +3266,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     } else {
       cl.style.transform = 'none';
     }
+    if (clB) { clB.style.transformOrigin = cl.style.transformOrigin; clB.style.transform = cl.style.transform; }
     attached = travel ? false : isAttached;
     actIdx = travel ? actIdx : ai;
     /* the ledge is drawn only while a lying frame is on a section edge, sized to
@@ -3852,8 +3719,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       [mid, up], [mid - bw * 0.6, up], [mid + bw * 0.6, up],
       [X - bw - 12, Y + 8], [X + curB[0] + 12, Y + 8],
       [mid, dn], [mid - bw * 0.5, dn], [mid + bw * 0.5, dn],
-      [mid, topSafe], [8, topSafe], [vw - bw - 8, topSafe],
-      [8, dn], [vw - bw - 8, dn], [8, vh - bh - 12], [vw - bw - 8, vh - bh - 12]
+      [mid, up - 44], [X - bw - 12, up + 40], [X + curB[0] + 12, up + 40],
+      [mid - bw * 0.6, dn + 40], [mid + bw * 0.6, dn + 40]
     ];
     /* the rail's counter and arrows are controls too, and the obstacle list is
        scanned once at load, when the work bar is off screen: read them live */
@@ -3872,7 +3739,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     /* any paragraph on screen is a hard stop for the bubble: a bubble over copy
        is worse than no bubble, so it waits instead of covering the sentence */
-    var pvAll = document.querySelectorAll('p');
+    var pvAll = document.querySelectorAll('p, .eyebrow, .chip, .float, .badge3d');
     for (var pv = 0; pv < pvAll.length; pv++) {
       var pbr = pvAll[pv].getBoundingClientRect();
       if (pbr.width < 40 || pbr.height < 6 || pbr.bottom < 0 || pbr.top > vh) continue;
@@ -3898,7 +3765,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* a far spot that covers nothing still beats a near one that covers the copy:
          distance costs, but it no longer disqualifies a clear place to stand */
       var freeCost = cost + Math.max(0, dy - 90) * 60;
-      cost += (dy > 140 ? 1e9 : 0) + Math.max(0, dy - 90) * 60;
+      cost += (dy > 210 ? 1e9 : 0) + Math.max(0, dy - 90) * 60;
       if (cost < bestCost) { bestCost = cost; best = [cx, cy]; }
       /* a spot that touches nothing beats a nearer one that covers the counter */
       if (hardA === 0 && hardB === 0 && freeCost < bestFreeCost) { bestFreeCost = freeCost; bestFree = [cx, cy]; }
@@ -3960,7 +3827,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function pose(name) {
     if (!P[name] || name === cur) return;
     cur = name; idx = 0;
-    cl.src = cache[name][0].src;
+    setFrame(cache[name][0].src);
   }
 
   function playOnce(name, ms, after) {
@@ -4082,7 +3949,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       else if (moving) { pose('land'); clRot = 0; }
       else if (arrivedAt !== actIdx) { arrivedAt = actIdx; playOnce('land', 150, 'sit'); }
       else { pose('sit'); clRot = 0; }
-      if (!sayShown && lastSaid !== actIdx && idleFor > SETTLE_AFTER && arrivedAt === actIdx && !oncePose) settle();
+      if (!sayShown && lastSaid !== actIdx && arrivedAt === actIdx && !oncePose &&
+          (idleFor > SETTLE_AFTER || !spokeOnce)) { spokeOnce = true; settle(); }
       /* the web exists only while he is shooting it or riding it - never a leftover */
       if (sayShown && sayPose === 'explain') explain(now);
       else if (!travel && !overhead && !holdUntil && strands[0].on) webClear();
@@ -4120,7 +3988,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (!reduce.matches && t - lastFrameAt > step && P[cur].n > 1) {
       lastFrameAt = t;
       idx = (idx + 1) % P[cur].n;
-      cl.src = cache[cur][idx].src;
+      setFrame(cache[cur][idx].src);
     }
     raf = requestAnimationFrame(frame);
   }
@@ -4200,7 +4068,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   sizeUp();
   collect(); collectText(); collectFaces();
-  cl.src = cache.sit[0].src;
+  setFrame(cache.sit[0].src);
   paint();
   lastScrollAt = nowMs() - 900;
   raf = requestAnimationFrame(frame);

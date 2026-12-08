@@ -1,0 +1,612 @@
+/* ==========================================================================
+   works-module.js — قسم الأعمال / Selected Work
+   One data array, one render, no dependencies.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- data --
+     كل الأعمال هنا. لتبديل الأسماء أو الترتيب أو الصور: عدّل هذا المصفوفة فقط.
+     POSTER_BASE / MEDIA_BASE: جذر البوسترات وجذر الفيديو. جوه index.html خليهم '' الاتنين.
+     في الصفحة التجريبية المستقلة بيشاور على الموقع المنشور عشان الصور تظهر.
+     العناوين الحالية هي عناوين مؤقتة (نفس المسميات الموجودة في القسم المنشور)
+     لحد ما أسامه يبعت الأسماء النهائية.
+
+     mood: درجة الإضاءة اللي طبقة الجو السينمائي بتستخدمها للغرفة حوالين العمل
+     (amber = أفلام، neon = إعلانات، ivory = تايبوغرافي، paper = ديزاين، studio = بورتريه 3D).
+     الوحدة بتطلّعها كـ data-wk-mood على الكارت وعلى القسم، وبتبعت حدث wk:mood.
+     الكارت نفسه محايد في اللون — الأكسنت الليموني بس.
+  ------------------------------------------------------------------------ */
+  /* في الصفحة التجريبية: البوسترات محلية (posters/) والفيديو من الموقع المنشور.
+     جوه index.html خلي الاتنين '' — كده بيقروا مسارات نسبية من جذر الموقع. */
+  var POSTER_BASE = '';
+  var MEDIA_BASE = (typeof window.WORKS_MEDIA_BASE === 'string')
+    ? window.WORKS_MEDIA_BASE
+    : 'https://instant-sequoia-tdx3s27-engosama.vercel.app/';
+
+  var WORKS = [
+    {
+      id: 'film-ahl-alquran',
+      mood: 'amber',
+      title: 'كُتّاب أهل القرآن',
+      title_en: "Ahl Al-Qur'an",
+      tag: 'إعلان كرتوني 3D · 2026',
+      tag_en: "3D animation · 2026",
+      dur: '1:03',
+      ratio: '16/9',
+      cat: 1,
+      poster: 'posters/film-ahl-alquran-5927fdaa.jpg',
+      video: 'work/film-ahl-alquran-5927fdaa.mp4'
+    },
+    {
+      id: 'pubg-teaser',
+      mood: 'neon',
+      title: 'تيزر جيمنج',
+      title_en: "PUBG Teaser",
+      tag: 'تيزر · 2026',
+      tag_en: "Game teaser · 2026",
+      dur: '0:13',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/pubg-teaser-e2d1695d.jpg',
+      video: 'work/pubg-teaser-e2d1695d.mp4'
+    },
+    {
+      id: 'fatiha',
+      mood: 'ivory',
+      title: 'الفاتحة',
+      title_en: "Al-Fatiha",
+      tag: 'موشن تايبوغرافي · 2026',
+      tag_en: "Kinetic typography · 2026",
+      dur: '0:57',
+      ratio: '9/16',
+      cat: 3,
+      poster: 'posters/fatiha-ef96f324.jpg',
+      video: 'work/fatiha-ef96f324.mp4'
+    },
+    {
+      id: 'dialogue-film',
+      mood: 'amber',
+      title: 'فيلم حواري',
+      title_en: "The Conversation",
+      tag: 'فيلم قصير · 2026',
+      tag_en: "Short film · 2026",
+      dur: '0:58',
+      ratio: '9/16',
+      cat: 1,
+      poster: 'posters/dialogue-film-911f162f.jpg',
+      video: 'work/dialogue-film-911f162f.mp4'
+    },
+    {
+      id: 'father-story',
+      mood: 'amber',
+      title: 'قصة الأب',
+      title_en: "A Father's Story",
+      tag: 'قصة قصيرة · 2026',
+      tag_en: "Short story · 2026",
+      dur: '0:33',
+      ratio: '9/16',
+      cat: 1,
+      poster: 'posters/father-story-1931a6ce.jpg',
+      video: 'work/father-story-1931a6ce.mp4'
+    },
+    {
+      id: 'ilm-vertical',
+      mood: 'amber',
+      title: 'فيلم تعليمي',
+      title_en: "The Explainer",
+      tag: 'موشن جرافيك · 2026',
+      tag_en: "Motion graphics · 2026",
+      dur: '0:45',
+      ratio: '9/16',
+      cat: 1,
+      poster: 'posters/ilm-vertical-054941fc.jpg',
+      video: 'work/ilm-vertical-054941fc.mp4'
+    },
+    {
+      id: 'dentist-reel',
+      mood: 'neon',
+      title: 'ريل عيادة أسنان',
+      title_en: "Dental Clinic Reel",
+      tag: 'ريل إعلاني · 2026',
+      tag_en: "Social reel · 2026",
+      dur: '0:30',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/dentist-reel-1446ae33.jpg',
+      video: 'work/dentist-reel-1446ae33.mp4'
+    },
+    {
+      id: 'kuttab-promo',
+      mood: 'neon',
+      title: 'برومو كُتّاب أهل القرآن',
+      title_en: "Ahl Al-Qur'an Promo",
+      tag: 'برومو · 2026',
+      tag_en: "Promo · 2026",
+      dur: '0:27',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/kuttab-promo-fc79caed.jpg',
+      video: 'work/kuttab-promo-fc79caed.mp4'
+    },
+    {
+      id: 'kuttab-zad',
+      mood: 'neon',
+      title: 'أكاديمية زاد العلمية',
+      title_en: "Zad Academy",
+      tag: 'برومو · 2026',
+      tag_en: "Promo · 2026",
+      dur: '0:40',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/kuttab-zad-ebebf8bb.jpg',
+      video: 'work/kuttab-zad-ebebf8bb.mp4'
+    },
+    {
+      id: 'kuttab-explainer',
+      mood: 'neon',
+      title: 'شرح كُتّاب أهل القرآن',
+      title_en: "Ahl Al-Qur'an, Explained",
+      tag: 'فيديو شرح · 2026',
+      tag_en: "Explainer · 2026",
+      dur: '0:27',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/kuttab-explainer-2162ecc6.jpg',
+      video: 'work/kuttab-explainer-2162ecc6.mp4'
+    },
+    {
+      id: 'hiring-ad',
+      mood: 'neon',
+      title: 'إعلان توظيف حضانة',
+      title_en: "We're Hiring",
+      tag: 'إعلان وظيفة · 2026',
+      tag_en: "Recruitment ad · 2026",
+      dur: '0:31',
+      ratio: '9/16',
+      cat: 2,
+      poster: 'posters/hiring-ad-92631cb2.jpg',
+      video: 'work/hiring-ad-92631cb2.mp4'
+    },
+    {
+      id: 'ex-message',
+      mood: 'ivory',
+      title: 'رسالة',
+      title_en: "The Message",
+      tag: 'موشن رسالة · 2026',
+      tag_en: "Kinetic message · 2026",
+      dur: '0:27',
+      ratio: '9/16',
+      cat: 3,
+      poster: 'posters/ex-message-f970f059.jpg',
+      video: 'work/ex-message-f970f059.mp4'
+    }
+  ];
+
+  /* نصوص الوحدة اللي بتتولد من الجافاسكريبت.
+     للنسخة الإنجليزية: بدّل القيم دي + الحقول _en في المصفوفة (شوف INTEGRATION.md). */
+  var STR = {
+    play: 'شغّل',
+    close: 'إغلاق',
+    hint: 'اسحب تشوف الباقي',
+    prev: 'العمل السابق',
+    next: 'العمل التالي'
+  };
+  var STR_EN = {
+    play: 'Play',
+    close: 'Close',
+    hint: 'Drag to see more',
+    prev: 'Previous work',
+    next: 'Next work'
+  };
+  function isEN() { return /^en/i.test(document.documentElement.lang || 'ar'); }
+  function pick(w, k) { return (isEN() && w[k + '_en']) ? w[k + '_en'] : (w[k] || ''); }
+  /* نصوص الوحدة نفسها. أي مفتاح ناقص في الإنجليزي بيرجع للعربي، مش لفراغ. */
+  function S(k) { return (isEN() ? STR_EN[k] : '') || STR[k] || ''; }
+
+  /* ------------------------------------------------------------- helpers -- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function url(p) { return /^https?:/.test(p) ? p : MEDIA_BASE + p; }
+  function posterUrl(p) { return /^https?:/.test(p) ? p : POSTER_BASE + p; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function reduced() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  function saveData() {
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return !!(c && (c.saveData || /2g/.test(c.effectiveType || '')));
+  }
+
+  /* ------------------------------------------------------------ mount -- */
+  function mount(root) {
+    var rail = root.querySelector('[data-wk-rail]');
+    if (!rail) return;
+
+    var nowEl = root.querySelector('[data-wk-now]');
+    var totalEl = root.querySelector('[data-wk-total]');
+    var barEl = root.querySelector('[data-wk-progress]');
+    var hint = root.querySelector('[data-wk-hint]');
+    var prevBtn = root.querySelector('[data-wk-prev]');
+    var nextBtn = root.querySelector('[data-wk-next]');
+    var cards = [];
+    var activeIdx = -1;
+
+    /* ---- render: مسار واحد، كارت لكل عمل، والترتيب هو ترتيب الأقسام ----
+       بيتنادى تاني لو الصفحة بدّلت لغتها (ar / en) من غير إعادة تحميل. */
+    function cardHTML(w, i) {
+      return '' +
+        '<button class="vcard wcard" type="button"' +
+        ' data-wk-id="' + w.id + '"' +
+        ' data-video="' + w.video + '"' +
+        ' data-poster="' + w.poster + '"' +
+        ' data-ratio="' + w.ratio + '"' +
+        ' data-title="' + pick(w, 'title') + '"' +
+        ' data-tag="' + pick(w, 'tag') + '"' +
+        ' data-title-ar="' + w.title + '"' +
+        ' data-title-en="' + (w.title_en || w.title) + '"' +
+        ' data-tag-ar="' + w.tag + '"' +
+        ' data-tag-en="' + (w.tag_en || w.tag) + '"' +
+        ' data-cat="' + w.cat + '"' +
+        ' data-wk-mood="' + (w.mood || '') + '"' +
+        ' aria-label="' + S('play') + ' ' + pick(w, 'title') + ' — ' + w.dur + '">' +
+          '<span class="wcard-frame">' +
+            '<img src="' + posterUrl(w.poster) + '" alt="' + pick(w, 'title') + '"' +
+              ' loading="' + (i < 4 ? 'eager' : 'lazy') + '" decoding="async">' +
+            '<video muted playsinline preload="none" loop></video>' +
+            '<span class="wcard-num lat">' + pad(i + 1) + '</span>' +
+            '<span class="wcard-dur lat">' + w.dur + '</span>' +
+            '<span class="wcard-play" aria-hidden="true"></span>' +
+          '</span>' +
+          '<span class="wcard-meta">' +
+            '<b dir="auto">' + pick(w, 'title') + '</b>' +
+            '<i dir="auto">' + pick(w, 'tag') + '</i>' +
+          '</span>' +
+        '</button>';
+    }
+
+    /* a re-render can hand back an <img> that is already complete from cache,
+       and the browser then leaves it unpainted behind the placeholder: decode
+       it and mark it painted instead of trusting a load event */
+    function paintPosters() {
+      for (var i = 0; i < cards.length; i++) {
+        (function (card) {
+          var im = card.querySelector('.wcard-frame img');
+          if (!im) return;
+          im.loading = 'eager';
+          var show = function () { im.classList.add('is-painted'); };
+          if (im.complete && im.naturalWidth) {
+            show();
+            if (im.decode) im.decode().then(show, show);
+          } else {
+            im.addEventListener('load', function () {
+              if (im.decode) im.decode().then(show, show); else show();
+            });
+            im.addEventListener('error', show);
+            setTimeout(show, 1200);
+          }
+        })(cards[i]);
+      }
+    }
+
+    function render() {
+      rail.innerHTML = WORKS.map(cardHTML).join('');
+      rail.setAttribute('role', 'list');
+      cards = Array.prototype.slice.call(rail.querySelectorAll('.wcard'));
+      cards.forEach(function (c) {
+        c.addEventListener('click', function (ev) { openCard(c, ev); });
+      });
+      paintPosters();
+      if (totalEl) totalEl.textContent = pad(WORKS.length);
+      if (hint) setHint(S('hint'));
+      if (prevBtn) prevBtn.setAttribute('aria-label', S('prev'));
+      if (nextBtn) nextBtn.setAttribute('aria-label', S('next'));
+    }
+    render();
+
+    /* الهينت في الموقع جواه أيقونة SVG + نص: بنبدّل النص بس عشان الأيقونة تفضل */
+    function setHint(txt) {
+      if (!hint) return;
+      var t = hint.querySelector('.wk-hint-txt');
+      if (!t) {
+        t = document.createElement('span');
+        t.className = 'wk-hint-txt';
+        var kids = Array.prototype.slice.call(hint.childNodes);
+        for (var i = 0; i < kids.length; i++) {
+          var n = kids[i];
+          if (n.nodeType === 3 && n.nodeValue && n.nodeValue.replace(/\s+/g, '')) hint.removeChild(n);
+        }
+        hint.appendChild(t);
+      }
+      t.textContent = txt;
+    }
+
+    /* ---- layout: arc on wide screens, flat rail everywhere else ---- */
+    var qs = new URLSearchParams(location.search);
+    var forced = qs.get('layout');
+    var ARC = parseFloat(qs.get('arc')) || 12;   /* درجة القوس، للتجربة والضبط */
+    function pickLayout() {
+      if (forced === 'arc' || forced === 'flat') return forced;
+      return window.matchMedia('(min-width: 1024px)').matches && !reduced() ? 'arc' : 'flat';
+    }
+    function applyLayout() {
+      rail.setAttribute('data-wk-layout', pickLayout());
+      paint();
+    }
+
+    /* ---- arc transforms (desktop only) ---- */
+    var ticking = false;
+    function paint() {
+      ticking = false;
+      var arc = rail.getAttribute('data-wk-layout') === 'arc';
+      var maxS = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      if (maxS > 0 && Math.abs(rail.scrollLeft) >= maxS - 2) return cards.length - 1;
+      if (maxS > 0 && Math.abs(rail.scrollLeft) <= 2) return 0;
+      var box = rail.getBoundingClientRect();
+      var mid = box.left + box.width / 2;
+      var span = box.width / 2 || 1;
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i];
+        if (!arc) { c.style.transform = ''; continue; }
+        var r = c.getBoundingClientRect();
+        var d = clamp((r.left + r.width / 2 - mid) / span, -1, 1);
+        var ad = Math.abs(d);
+        var rot = d * ARC;                   /* الدرجة الأقصى على الطرفين */
+        var y = ad * ad * 12;                /* slight rise at the edges */
+        var sc = 1 - ad * .045;              /* depth بالحجم، مش بدفع الكارت لورا
+                                                (الدفع لورا كان بيسيب فراغ على جنب الشاشة) */
+        c.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)' +
+          ' rotateY(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+        c.style.zIndex = String(100 - Math.round(ad * 100));
+      }
+      readPosition();
+    }
+    function requestPaint() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(paint);
+    }
+
+    /* ---- position: progress bar + counter + arrow state ---- */
+    function scrollable() {
+      return Math.max(0, rail.scrollWidth - rail.clientWidth);
+    }
+    function scrolled() {
+      return Math.abs(rail.scrollLeft);
+    }
+    function currentIndex() {
+      /* the counter reports the card that is actually in the middle of the rail.
+         The old 3% shortcut reported card 1 while cards 3 to 5 were on screen */
+      /* at either end the nearest-to-centre card is the second one in: the rail
+         stops with the last card at the edge, not under the middle, and the RTL
+         rail's real maximum can fall a few pixels short of scrollWidth minus
+         clientWidth, so the end is a short tolerance rather than an equality */
+      var max = scrollable(), sl = scrolled();
+      if (cards.length && max > 0) {
+        if (max - sl < 40) return cards.length - 1;
+        if (sl < 40) return 0;
+      }
+      return centeredIndex();
+    }
+    function readPosition() {
+      var max = scrollable();
+      var p = max ? scrolled() / max : 0;
+      if (barEl) barEl.style.width = (12 + p * 88).toFixed(2) + '%';
+      var idx = currentIndex();
+      /* the arc leaves a few pixels of padding at each end, so a ratio test
+         never fired and both arrows stayed live past the ends of the reel */
+      if (prevBtn) prevBtn.disabled = idx <= 0 || p <= .001;
+      if (nextBtn) nextBtn.disabled = idx >= cards.length - 1 || p >= .999;
+      if (nowEl) nowEl.textContent = pad(idx + 1);
+      syncPlayback();
+      if (idx !== activeIdx) {
+        activeIdx = idx;
+        var w = WORKS[idx] || {};
+        root.setAttribute('data-wk-mood', w.mood || '');
+        try {
+          root.dispatchEvent(new CustomEvent('wk:mood', {
+            bubbles: true,
+            detail: { index: idx, id: w.id, mood: w.mood, card: cards[idx] }
+          }));
+        } catch (e) {}
+      }
+      return idx;
+    }
+    /* الكارت اللي شايف منه أكتر حاجة هو "الحالي" — بيبان صح في RTL على الموبايل والديسكتوب */
+    function centeredIndex() {
+      /* the card nearest the middle of the rail. Counting the most-visible card
+         instead put the counter two cards away from the one goTo() centred,
+         which is what made Previous look dead at the end of the reel */
+      var box = rail.getBoundingClientRect();
+      var mid = box.left + box.width / 2;
+      var best = 0, bestD = Infinity;
+      for (var i = 0; i < cards.length; i++) {
+        var r = cards[i].getBoundingClientRect();
+        var d = Math.abs(r.left + r.width / 2 - mid);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    }
+
+    /* ---- go to a card ---- */
+    function goTo(i) {
+      var c = cards[clamp(i, 0, cards.length - 1)];
+      if (!c) return;
+      /* scrollIntoView بيتعامل مع RTL صح، عكس حساب scrollLeft بإيدينا */
+      c.scrollIntoView({ inline: 'center', block: 'nearest',
+        behavior: reduced() ? 'auto' : 'smooth' });
+    }
+
+    /* ---- معاينة: الكارت اللي في نص المسار هو اللي بيشتغل ------------------
+       واحد بس في نفس الوقت، صامت و loop، والباقي preload="none".
+       البوستر فاضل تحت الفيديو، فلو الفيديو لسه مجاش أو اتوقف بيبان هو. */
+    var canPlay = !reduced() && !saveData();
+    var playingCard = null;
+    var sectionVisible = true;
+
+    function previewOn(card) {
+      var v = card.querySelector('video');
+      if (!v) return;
+      var src = card.getAttribute('data-video');
+      if (!src) return;
+      if (!v.getAttribute('src')) v.setAttribute('src', url(src));
+      v.muted = true;
+      v.loop = true;
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+      /* الكلاس بيتحط لما الفيديو يبقى معاه فريم فعلاً — قبل كده البوستر باين */
+      if (v.readyState >= 2) card.classList.add('is-playing');
+      else v.addEventListener('loadeddata', function () { card.classList.add('is-playing'); }, { once: true });
+    }
+    function previewOff(card) {
+      if (!card) return;
+      var v = card.querySelector('video');
+      card.classList.remove('is-playing');
+      if (v) v.pause();
+    }
+    function syncPlayback() {
+      if (!canPlay || !sectionVisible) {
+        previewOff(playingCard);
+        playingCard = null;
+        return;
+      }
+      var next = cards[currentIndex()];
+      if (next === playingCard) return;
+      previewOff(playingCard);
+      playingCard = next;
+      if (playingCard) previewOn(playingCard);
+    }
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        sectionVisible = entries[0].isIntersecting;
+        syncPlayback();
+      }, { threshold: .25 }).observe(rail);
+    }
+
+    /* ---- open: hand off to the site's player if it exists ------------ */
+    var hasSiteModal = !!document.getElementById('modal');
+    function openCard(card, ev) {
+      if (hasSiteModal) {
+        /* index.html's own delegated handler on .vcard opens the player */
+        if (window.WORKS_OPEN) { ev.preventDefault(); window.WORKS_OPEN(card.dataset); }
+        return;
+      }
+      ev.preventDefault();
+      openLightbox(card);
+    }
+    /* ---- lightbox (standalone page only) ---- */
+    var lb = null, lbVideo = null, lbTitle = null, lbTag = null, lastFocus = null;
+    function buildLightbox() {
+      lb = document.createElement('div');
+      lb.className = 'wk-lightbox';
+      lb.innerHTML = '<div class="wk-lightbox-box">' +
+        '<button class="wk-lightbox-x" type="button" aria-label="' + S('close') + '">✕</button>' +
+        '<video controls playsinline></video>' +
+        '<div class="wk-lightbox-cap"><b dir="auto"></b><i dir="auto"></i></div>' +
+        '</div>';
+      document.body.appendChild(lb);
+      lbVideo = lb.querySelector('video');
+      lbTitle = lb.querySelector('.wk-lightbox-cap b');
+      lbTag = lb.querySelector('.wk-lightbox-cap i');
+      lb.querySelector('.wk-lightbox-x').addEventListener('click', closeLightbox);
+      lb.addEventListener('click', function (e) { if (e.target === lb) closeLightbox(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && lb.classList.contains('on')) closeLightbox();
+      });
+    }
+    function openLightbox(card) {
+      if (!lb) buildLightbox();
+      lastFocus = document.activeElement;
+      lbVideo.src = url(card.getAttribute('data-video'));
+      lbVideo.poster = posterUrl(card.getAttribute('data-poster'));
+      var w = WORKS[currentIndex()] || {};
+      lbTitle.textContent = card.getAttribute('data-title') || pick(w, 'title');
+      lbTag.textContent = card.getAttribute('data-tag') || pick(w, 'tag');
+      lb.classList.add('on');
+      document.documentElement.style.overflow = 'hidden';
+      var p = lbVideo.play();
+      if (p && p.catch) p.catch(function () {});
+      lb.querySelector('.wk-lightbox-x').focus();
+    }
+    function closeLightbox() {
+      lb.classList.remove('on');
+      lbVideo.pause();
+      lbVideo.removeAttribute('src');
+      lbVideo.load();
+      document.documentElement.style.overflow = '';
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    /* ---- controls ---- */
+    if (prevBtn) prevBtn.addEventListener('click', function () { goTo(currentIndex() - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { goTo(currentIndex() + 1); });
+
+    rail.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var rtl = getComputedStyle(root).direction === 'rtl';
+      var back = rtl ? 'ArrowRight' : 'ArrowLeft';
+      e.preventDefault();
+      goTo(currentIndex() + (e.key === back ? -1 : 1));
+    });
+
+    rail.addEventListener('scroll', function () {
+      requestPaint();
+      if (hint && scrolled() > 40) hint.classList.add('is-off');
+    }, { passive: true });
+    window.addEventListener('resize', applyLayout);
+    window.addEventListener('orientationchange', applyLayout);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { previewOff(playingCard); playingCard = null; }
+      else syncPlayback();
+    });
+
+    applyLayout();
+    rail.scrollLeft = 0;   /* ابدأ من أول عمل، مش من نص المسار */
+
+    /* لو الصفحة بتقلب اللغة وهي شغالة (بدون reload): أعد رسم الكروت باللغة الجديدة */
+    var renderedEN = isEN();
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        if (isEN() === renderedEN) return;
+        renderedEN = isEN();
+        var keep = activeIdx > 0 ? activeIdx : 0;
+        render();
+        goTo(keep);
+        requestPaint();
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
+    }
+    requestPaint();
+
+    /* expose a tiny API for the rest of the page */
+    window.WORKS = {
+      data: WORKS,
+      goTo: goTo,
+      count: WORKS.length,
+      current: function () {
+        var i = currentIndex();
+        var w = WORKS[i] || {};
+        return { index: i, id: w.id, mood: w.mood, card: cards[i] };
+      },
+      onMood: function (fn) {
+        root.addEventListener('wk:mood', function (e) { fn(e.detail); });
+        var c = window.WORKS.current();
+        if (c) fn({ index: c.index, id: c.id, mood: c.mood, card: c.card });
+      },
+      setLayout: function (mode) {
+        forced = mode;
+        applyLayout();
+      }
+    };
+  }
+
+  function boot() {
+    var roots = document.querySelectorAll('[data-wk]');
+    for (var i = 0; i < roots.length; i++) mount(roots[i]);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

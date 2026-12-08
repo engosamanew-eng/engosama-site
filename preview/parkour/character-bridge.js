@@ -129,14 +129,15 @@
     im.src = src;
   }
   /* his painted rectangle, in box pixels, for a box whose bottom-left corner is (x, y+sz.h) */
-  function paintedRect(src, x, y, sz) {
+  function paintedRect(src, x, y, sz, face) {
     var m = METRICS[key(src)];
     if (!m) return { l: x, r: x + sz.w, t: y, b: y + sz.h };
     var cf = containFit(sz, m.iw, m.ih);
-    return {
-      l: x + cf.ox + m.fl * cf.w, r: x + cf.ox + m.fr * cf.w,
-      t: y + cf.oy + m.ft * cf.h, b: y + cf.oy + m.fb * cf.h
-    };
+    var l = x + cf.ox + m.fl * cf.w, r = x + cf.ox + m.fr * cf.w;
+    /* he is drawn mirrored when he faces left, so the painted pixels are the
+       mirrored ones: measuring the unflipped frame would be 7px out on sit */
+    if (face < 0) { var nl = 2 * x + sz.w - r; r = 2 * x + sz.w - l; l = nl; }
+    return { l: l, r: r, t: y + cf.oy + m.ft * cf.h, b: y + cf.oy + m.fb * cf.h };
   }
 
   /* ---------- copy: his painted body never lands on words ---------- */
@@ -181,7 +182,7 @@
     return null;
   }
   /* the closest x on this edge where his painted body clears every word */
-  function clearSpot(pp, sz, src, wantX, copy) {
+  function clearSpot(pp, sz, src, wantX, copy, face) {
     var lo = Math.max(pp.x0 + 4, 0), hi = Math.min(pp.x1 - sz.w - 4, global.innerWidth - sz.w);
     if (hi < lo) return null;
     var w0 = Math.max(lo, Math.min(hi, wantX));
@@ -189,12 +190,12 @@
       for (var k = 0; k < (d ? 2 : 1); k++) {
         var x = Math.max(lo, Math.min(hi, k ? w0 - d : w0 + d));
         var y = pp.y - paintedRect(src, 0, 0, sz).b;
-        if (!hitsCopy(paintedRect(src, x, y, sz), copy)) return { x: x, y: y };
+        if (!hitsCopy(paintedRect(src, x, y, sz, face), copy)) return { x: x, y: y };
       }
     }
     return null;
   }
-  function safeSpot(sz, src, wantX, wantY, copy) {
+  function safeSpot(sz, src, wantX, wantY, copy, face) {
     var list = perches(sz), vh = global.innerHeight, mid = vh * 0.55;
     list.sort(function (a, b) {
       var da = Math.abs(a.y - wantY) + Math.abs(a.y - mid) * 0.25;
@@ -203,7 +204,7 @@
     });
     for (var i = 0; i < list.length; i++) {
       if (list[i].x1 - list[i].x0 < sz.w + 8) continue;
-      var s = clearSpot(list[i], sz, src, wantX, copy);
+      var s = clearSpot(list[i], sz, src, wantX, copy, face);
       if (s) return s;
     }
     return null;
@@ -261,16 +262,16 @@
           if (pp && Math.abs(f.y + sz.h - pp.y) < 3) {
             var copy = copyRects();
             var spot = null;
-            if (METRICS[key(src)]) spot = safeSpot(sz, src, x, pp.y, copy);
+            if (METRICS[key(src)]) spot = safeSpot(sz, src, x, pp.y, copy, f.face);
             if (!spot) {
               /* the wide pose has nowhere clear to land: draw the sitting frame
                  instead of a body on top of words */
               var alt = SPRITES.SIT[0];
-              if (METRICS[key(alt)] && !hitsCopy(paintedRect(alt, x, pp.y - paintedRect(alt, 0, 0, sz).b, sz), copy)) {
+              if (METRICS[key(alt)] && !hitsCopy(paintedRect(alt, x, pp.y - paintedRect(alt, 0, 0, sz).b, sz, f.face), copy)) {
                 spot = { x: Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)), y: pp.y - paintedRect(alt, 0, 0, sz).b };
                 src = alt;
               } else if (METRICS[key(alt)]) {
-                spot = safeSpot(sz, alt, x, pp.y, copy);
+                spot = safeSpot(sz, alt, x, pp.y, copy, f.face);
                 if (spot) src = alt;
               }
             }
@@ -312,7 +313,7 @@
             mSrc: !!(METRICS[key(f.src)]), mAlt: !!(METRICS[key(SPRITES.SIT[0])]),
             keys: Object.keys(METRICS).length,
             pbAlt: METRICS[key(SPRITES.SIT[0])] ? Math.round(paintedRect(SPRITES.SIT[0], 0, 0, sz).b) : -1,
-            hit: !!(pp && METRICS[key(src)] && hitsCopy(paintedRect(src, x, y, sz), copyRects()))
+            hit: !!(pp && METRICS[key(src)] && hitsCopy(paintedRect(src, x, y, sz, f.face), copyRects()))
           }
         };
       }

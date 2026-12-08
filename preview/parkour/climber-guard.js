@@ -829,8 +829,11 @@
               && gateX + bw > 0 && gateX < window.innerWidth;
     if (!stageOn) {
       drawOp = 0;
-      if (sayShown) sayHide();
-      if (strands[0] && strands[0].on) webClear();
+      /* the portrait speaks on a phone: the bubble stays even though he is not drawn */
+      if (!phoneAnchor()) {
+        if (sayShown) sayHide();
+        if (strands[0] && strands[0].on) webClear();
+      }
     }
     lastDrawOp = drawOp;
     window.__climberGuard = { stage: !!stageOn, boxes: textBoxes.length, pos: [Math.round(drawX), Math.round(drawY), bw, bh],
@@ -1288,6 +1291,17 @@
     return n;
   }
 
+  /* on a phone he has no ledge, so the portrait speaks for him: the bubble
+     anchors to the portrait instead of floating with nobody under it */
+  function phoneAnchor() {
+    if (window.innerWidth >= 900) return null;
+    var el = document.querySelector('#fposter') || document.querySelector('#heroPoster') || document.querySelector('.portrait');
+    if (!el) return null;
+    var b = el.getBoundingClientRect();
+    if (b.width < 80 || b.height < 80) return null;
+    if (b.bottom < 60 || b.top > window.innerHeight - 40) return null;
+    return { x: b.left, y: b.top, w: b.width, h: b.height };
+  }
   function placeSay(X, Y) {
     if (!say) return;
     var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
@@ -1469,8 +1483,8 @@
 
   function showLine(text, poseName) {
     if (!say || !text) return;
-    /* the bubble needs the speaker: nothing drawn, no line */
-    if (!stageOn) return;
+    /* the bubble needs a speaker: him, or the portrait on a phone */
+    if (!stageOn && !phoneAnchor()) return;
     scanObstacles();
     sayPose = poseName || null;
     say.textContent = text;
@@ -1539,7 +1553,11 @@
       /* the web exists only while he is shooting it or riding it - never a leftover */
       if (sayShown && sayPose === 'explain') explain(now);
       else if (!travel && !overhead && strands[0].on) webClear();
-      if (sayShown) placeSay(posX, posY);
+      if (sayShown) {
+        var pa2 = stageOn ? null : phoneAnchor();
+        if (pa2) placeSay(pa2.x + (pa2.w - poseBox(P[cur])[0]) / 2, pa2.y - 6);
+        else placeSay(posX, posY);
+      }
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
       if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); sayHide(); }

@@ -53,8 +53,8 @@
   var tex = new THREE.TextureLoader();
   /* the stand-in: his own cut-out portrait on a plane. There is no GLB of him. */
   var himMat = new THREE.MeshStandardMaterial({map:tex.load('../img/climber.png'), transparent:true, alphaTest:.35, roughness:.85, metalness:0});
-  var him = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.0), himMat);
-  him.position.set(0, -0.15, 0); scene.add(him);
+  var him = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.4), himMat);
+  him.position.set(0, -0.05, 0); scene.add(him);
 
   var cards = [], certs = ['cert-05-8db1c8fc.jpg','cert-10-c7cbe20e.jpg','cert-02-d7a0219b.jpg','cert-08-19d45eef.jpg'];
   var zs = [-2.6, -4.2, -5.6, -3.4], xs = [-2.5, 2.7, -1.2, 3.4], ys = [0.6, -0.8, 1.5, 1.2];
@@ -67,10 +67,10 @@
 
   /* four named states, each held before the next move */
   var STATES = {
-    hero:    {p:[0,0,7],     r:[0,0,0],       fov:45, him:[0,-0.15,0], himR:0},
-    work:    {p:[1.5,0.5,4.7], r:[0,-0.30,0.04], fov:40, him:[-0.35,-0.2,0.2], himR:-0.22},
-    gallery: {p:[-1.7,-0.4,4.2], r:[0,0.36,-0.05], fov:56, him:[0.45,-0.1,-0.1], himR:0.3},
-    contact: {p:[0,0.15,3.1],  r:[0,0,0],       fov:34, him:[0,-0.1,0.35], himR:0}
+    hero:    {p:[0,0,7],     r:[0,0,0],       fov:45, him:[0,-0.05,0], himR:0},
+    work:    {p:[1.2,0.4,5.7], r:[0,-0.30,0.04], fov:40, him:[-0.3,-0.08,0.2], himR:-0.22},
+    gallery: {p:[-1.4,-0.3,5.3], r:[0,0.36,-0.05], fov:56, him:[0.4,-0.05,-0.1], himR:0.3},
+    contact: {p:[0,0.1,4.4],   r:[0,0,0],       fov:34, him:[0,-0.05,0.35], himR:0}
   };
   var tl = gsap.timeline({defaults:{ease:'power2.inOut', duration:1.7},
     scrollTrigger:{trigger:'#scroller', start:'top top', end:'bottom bottom', scrub: reduce ? true : 1, invalidateOnRefresh:true}});

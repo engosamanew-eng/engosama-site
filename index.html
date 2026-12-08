@@ -2707,6 +2707,95 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      line disappear behind the words instead of ending in the air above them. */
   var holeEl = document.getElementById('cwHole');
   var say = document.getElementById('climberSay');
+
+  /* ---------- he never covers a word or a control ----------
+     The perch resolver picks a ledge; this decides where on it he may stand.
+     Every word and every control on screen is measured, and a spot that would
+     put any part of him over one is not a spot. He steps aside along the ledge
+     first; if the whole ledge is covered he is not drawn, so the page is never
+     reading through him. */
+  var textBoxes = [], textBoxesAt = -1;
+  function collectTextBoxes() {
+    textBoxes = [];
+    var sel = 'a,button,h1,h2,h3,h4,p,li,.chip,[role="button"],input,textarea,label';
+    var els = document.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (e === hit) continue;
+      if (e.closest && e.closest('#climberWrap')) continue;
+      var b = e.getBoundingClientRect();
+      if (b.width < 4 || b.height < 4) continue;
+      if (b.bottom < -30 || b.top > window.innerHeight + 30) continue;
+      textBoxes.push([b.left, b.top, b.right, b.bottom]);
+    }
+    textBoxesAt = Date.now();
+  }
+  function boxHitsText(x, y, w, h) {
+    for (var i = 0; i < textBoxes.length; i++) {
+      var t = textBoxes[i];
+      if (x + w > t[0] + 1 && x < t[2] - 1 && y + h > t[1] + 1 && y < t[3] - 1) return true;
+    }
+    return false;
+  }
+  /* a ledge whose target box only grazes a word is not a covered ledge: slide him
+     along the same ledge (and a few pixels off it) until the box is truly clear,
+     so a perch that is nearly free is used instead of fading him out */
+  function nudgeClear(x, y, w, h) {
+    var dys = [0, -4, 4, -8, 8, -12, 12], dxs = [0, 8, -8, 16, -16, 24, -24, 32, -32, 40, -40, 48, -48, 56, -56, 64, -64, 72, -72, 80, -80];
+    for (var a = 0; a < dys.length; a++) {
+      for (var b = 0; b < dxs.length; b++) {
+        var nx = x + dxs[b], ny = y + dys[a];
+        if (nx < 2 || nx + w > window.innerWidth - 2) continue;
+        if (ny < TOPMIN || ny > window.innerHeight - BOTMAX) continue;
+        if (boxHitsText(nx, ny, w, h)) continue;
+        return { x: nx, y: ny };
+      }
+    }
+    return null;
+  }
+  /* nothing to stand on: a phone hero is one block of copy from top to bottom, and
+     a 92x172 figure cannot fit beside it. Rather than hide him, he takes the first
+     band below the copy that is clear end to end - he stays on screen, and he
+     still covers nothing. */
+  function clearBand(w, h) {
+    var bottom = 0;
+    for (var i = 0; i < textBoxes.length; i++) {
+      if (textBoxes[i][3] > bottom) bottom = textBoxes[i][3];
+    }
+    var vw = window.innerWidth, vh2 = window.innerHeight;
+    for (var y = Math.round(bottom) + 8; y <= vh2 - BOTMAX; y += 8) {
+      for (var x = 2; x + w <= vw - 2; x += 8) {
+        if (!boxHitsText(x, y, w, h)) return { x: x, y: y };
+      }
+    }
+    return null;
+  }
+  function clearPerch(pose, w, h, curX, curY) {
+    var best = null, bestD = 1e9;
+    for (var k = 0; k < perches.length; k++) {
+      var t;
+      try { t = resolveTarget(k, pose); } catch (e) { continue; }
+      if (!t || t.text > 900 || t.badge > 0) continue;
+      var nb = nudgeClear(t.x, t.y, w, h);
+      if (!nb) continue;
+      t = { x: nb.x, y: nb.y };
+      if (t.y < TOPMIN || t.y > window.innerHeight - BOTMAX) continue;
+      if (t.x < 0 || t.x + w > window.innerWidth) continue;
+      if (boxHitsText(t.x, t.y, w, h)) continue;
+      var d = Math.abs(t.y - curY) + Math.abs(t.x - curX) * 0.3;
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    return best;
+  }
+  function clearSpot(x, y, w, h) {
+    if (!boxHitsText(x, y, w, h)) return x;
+    var vw = window.innerWidth;
+    for (var d = 10; d <= vw; d += 10) {
+      if (x + d + w <= vw - 2 && !boxHitsText(x + d, y, w, h)) return x + d;
+      if (x - d >= 2 && !boxHitsText(x - d, y, w, h)) return x - d;
+    }
+    return null;
+  }
   if (!wrap || !cl || !hit) return;
 
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -3307,10 +3396,26 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       }
       posX = Math.round(rx); posY = Math.round(ry);
     }
+    if (Date.now() - textBoxesAt > 400) collectTextBoxes();
+    var drawX = posX, drawY = posY, drawOp = op;
+    var clearX = clearSpot(posX, posY, bw, bh);
+    if (clearX === null) {
+      /* his ledge is covered end to end: he takes the nearest ledge that is not,
+         so he keeps standing on something real instead of lying on the words */
+      var alt = clearPerch(curPose, bw, bh, posX, posY);
+      if (!alt) alt = clearBand(bw, bh);
+      if (alt) { drawX = alt.x; drawY = alt.y; }
+      else { drawOp = 0; }
+    } else {
+      drawX = clearX;
+    }
+    window.__climberGuard = { boxes: textBoxes.length, pos: [Math.round(drawX), Math.round(drawY), bw, bh],
+                              moved: (drawX !== posX || drawY !== posY), hidden: drawOp === 0,
+                              hits: boxHitsText(drawX, drawY, bw, bh) };
     hit.style.width = bw + 'px';
     hit.style.height = bh + 'px';
-    hit.style.transform = 'translate3d(' + posX + 'px,' + posY + 'px,0)';
-    hit.style.opacity = String(op);
+    hit.style.transform = 'translate3d(' + Math.round(drawX) + 'px,' + Math.round(drawY) + 'px,0)';
+    hit.style.opacity = String(drawOp);
     /* the traverse frames read about 15% smaller at the same box, so hold his size */
     var tf = '';
     if (curPose.scale) tf += 'scale(' + curPose.scale + ') ';
@@ -3332,7 +3437,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (lying) {
         var lw = Math.round(bw * 0.92);
         ledgeEl.style.width = lw + 'px';
-        ledgeEl.style.transform = 'translate3d(' + Math.round(posX + (bw - lw) / 2) + 'px,' + Math.round(posY + bh - 1) + 'px,0)';
+        ledgeEl.style.transform = 'translate3d(' + Math.round(drawX + (bw - lw) / 2) + 'px,' + Math.round(posY + bh - 1) + 'px,0)';
         ledgeEl.style.opacity = '1';
       } else {
         ledgeEl.style.opacity = '0';
@@ -3897,7 +4002,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function frame(t) {
     if (document.hidden) { raf = requestAnimationFrame(frame); return; }
     var now = nowMs();
-    paint();
+    /* a throw inside paint must not kill the loop and leave him frozen mid-page */
+    try { paint(); } catch (eP) {}
     if (!travel && wantAtt && wantIdx >= 0 && wantIdx !== lastAtt && lastAtt !== -2) {
       startTravel(wantIdx);
     }

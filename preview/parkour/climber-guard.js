@@ -815,7 +815,7 @@
        they move with him as one unit. */
     /* every pose that stands or sits keeps the edge: a pose change must not lift
        him off the rail while a visitor is reading */
-    if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land')) {
+    if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land' || cur === 'sleep')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
       if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; lastPerch = { x: tx, y: ty, s: fitScale }; }
       else if (lastPerch) { tx = lastPerch.x; ty = lastPerch.y; fitScale = lastPerch.s; }

@@ -3725,6 +3725,20 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return out;
   }
 
+  /* the card labels are not copy, but words sitting under a bubble still read as
+     a bubble parked on something. They are the second tier: avoided whenever a
+     clear spot exists, tolerated only when there is nowhere else to stand. */
+  function sayLabelRects() {
+    var out = [];
+    var ms = document.querySelectorAll('.float, .badge3d, .fhud, .hint, .talkcap, .talkbtn');
+    for (var i = 0; i < ms.length; i++) {
+      var r = ms[i].getBoundingClientRect();
+      if (r.width < 16 || r.height < 6 || r.bottom < 0 || r.top > window.innerHeight) continue;
+      out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    }
+    return out;
+  }
+
   /* At phone width the bubble goes against him - above his head first, then at
      his shoulder - and only walks away when a real word is in the way. The old
      scorer could pick a spot at the top of the hero, 540px from his face, which
@@ -3734,15 +3748,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var vw = window.innerWidth, vh = window.innerHeight;
     var curB = poseBox(P[cur]);
     var hard = sayHardRects();
-    function hits(x, y) {
+    var labels = sayLabelRects();
+    function hitsIn(x, y, list) {
       var n = 0;
-      for (var i = 0; i < hard.length; i++) {
-        var w = Math.min(x + bw, hard[i].r) - Math.max(x, hard[i].l);
-        var h = Math.min(y + bh, hard[i].b) - Math.max(y, hard[i].t);
+      for (var i = 0; i < list.length; i++) {
+        var w = Math.min(x + bw, list[i].r) - Math.max(x, list[i].l);
+        var h = Math.min(y + bh, list[i].b) - Math.max(y, list[i].t);
         if (w > 0 && h > 0) n += w * h;
       }
       return n;
     }
+    function hits(x, y) { return hitsIn(x, y, hard); }
+    function touchesWords(x, y) { return hitsIn(x, y, hard) + hitsIn(x, y, labels); }
     var cand = [
       [X + curB[0] - bw, Y - bh - 10],   /* above his head, flush with his box */
       [X, Y - bh - 10],
@@ -3754,12 +3771,35 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       [X + curB[0] - bw, Y + curB[1] + 8]
     ];
     var best = null, bestDy = 1e9;
-    for (var i = 0; i < cand.length; i++) {
+    /* first choice: the open band straight above his head, where a pill touches
+       nothing at all - not the copy, not a card label. It reads as his words
+       floating over the page instead of a bubble parked on something. */
+    for (var g = 10; g <= 118 && !best; g += 6) {
+      var ys = Math.round(Y - bh - g);
+      if (ys < topSafe) break;
+      var xs = [X + curB[0] - bw, X + curB[0] / 2 - bw / 2, X];
+      for (var xi = 0; xi < xs.length; xi++) {
+        var xc = Math.round(clamp(xs[xi], 12, vw - bw - 12));
+        if (!touchesWords(xc, ys)) { best = [xc, ys]; break; }
+      }
+    }
+    /* then any spot beside him that still covers nothing at all */
+    for (var i = 0; i < cand.length && !best; i++) {
       var x = Math.round(clamp(cand[i][0], 12, vw - bw - 12));
       var y = Math.round(clamp(cand[i][1], topSafe, vh - bh - 12));
-      if (hits(x, y)) continue;
+      if (touchesWords(x, y)) continue;
       var dy = Math.abs(y + bh - Y);
       if (dy < bestDy) { bestDy = dy; best = [x, y]; }
+    }
+    /* then the old rule: a spot clear of the copy, cards allowed underneath */
+    if (!best) {
+      for (var j = 0; j < cand.length; j++) {
+        var x2 = Math.round(clamp(cand[j][0], 12, vw - bw - 12));
+        var y2 = Math.round(clamp(cand[j][1], topSafe, vh - bh - 12));
+        if (hits(x2, y2)) continue;
+        var dy2 = Math.abs(y2 + bh - Y);
+        if (dy2 < bestDy) { bestDy = dy2; best = [x2, y2]; }
+      }
     }
     if (!best) {
       /* every close spot is against a word: walk outward from his face, nearest first */
@@ -3769,7 +3809,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           var ay = Y + curB[1] / 2 + Math.sin(a * Math.PI / 8) * rad;
           var px = Math.round(clamp(ax - bw / 2, 12, vw - bw - 12));
           var py = Math.round(clamp(ay - bh / 2, topSafe, vh - bh - 12));
-          if (!hits(px, py)) best = [px, py];
+          if (!touchesWords(px, py)) best = [px, py];
         }
       }
     }

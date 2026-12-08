@@ -23,9 +23,24 @@
   function collectTextBoxes() {
     textBoxes = [];
     var sel = 'a,button,h1,h2,h3,h4,p,li,.chip,[role="button"],input,textarea,label';
+    /* copy is any box that carries words. A label built from spans, or a line that
+       is a bare div, is still a line of words: the figure and his strand have to
+       treat it as covered ground, or he lies across it and the web crosses it. */
+    var extra = [];
+    var wordy = document.querySelectorAll('div,span,b,em,strong,small,time,figcaption');
+    for (var wi = 0; wi < wordy.length; wi++) {
+      var we = wordy[wi], hasWord = false;
+      for (var wn = 0; wn < we.childNodes.length; wn++) {
+        var wc = we.childNodes[wn];
+        if (wc.nodeType === 3 && wc.nodeValue && wc.nodeValue.replace(/\s+/g, '')) { hasWord = true; break; }
+      }
+      if (hasWord) extra.push(we);
+    }
     var els = document.querySelectorAll(sel);
-    for (var i = 0; i < els.length; i++) {
-      var e = els[i];
+    for (var pass = 0; pass < 2; pass++) {
+    var list = pass ? extra : els;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
       if (e === hit) continue;
       var isSay = (say && (e === say || (e.closest && e.closest('#climberSay'))));
       if (!isSay && e.closest && e.closest('#climberWrap')) continue;
@@ -35,6 +50,7 @@
       /* the bubble he talks in is a box of words like any other */
       if (isSay && say && (say.style.visibility === 'hidden' || say.style.opacity === '0')) continue;
       textBoxes.push([b.left, b.top, b.right, b.bottom]);
+    }
     }
     textBoxesAt = Date.now();
   }

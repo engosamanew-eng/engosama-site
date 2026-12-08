@@ -266,7 +266,7 @@
         return p ? { y: p.y } : { y: global.innerHeight };
       },
       onFrame: function (f) {
-        var x = f.x, y = f.y;
+        var x = f.x, y = f.y, src = f.src;
         if (onPhone()) {
           var p = pinFor(sz);
           /* the pin holds his painted feet on the pin's own bottom line, not the
@@ -279,7 +279,6 @@
              stays off the words: a box that touches is not the same as boots that
              touch, and a lying pose that covers a heading is the defect we removed */
           var pp = perchFor(sz);
-          var src = f.src;
           /* no card under him means he stands on the bottom edge of the screen,
              and that edge runs straight through the sound control: it is a place
              to stand, so it gets the same clear-spot search as a card */

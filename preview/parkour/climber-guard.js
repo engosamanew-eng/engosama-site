@@ -1059,20 +1059,33 @@
     var hp = handPt();
     if (!hp) return null;
     var hx = hp[0], hy = hp[1];
-    var cands = document.querySelectorAll('.vcard, .pcard, .frame, .shot, .wcard, .wcard-frame, #heroPoster, .portrait, .lookHead');
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var cands = document.querySelectorAll('.vcard, .pcard, .frame, .shot, .wcard, .wcard-frame, #heroPoster, .portrait');
     var best = null, bestD = 1e9;
+    /* his own hand may sit over copy: the strand leaves him from there anyway */
+    var handInCopy = ptInTextBox(hx, hy);
     for (var i = 0; i < cands.length; i++) {
       var b = cands[i].getBoundingClientRect();
       if (b.width < 60 || b.height < 60) continue;
-      if (b.bottom < 4 || b.top > window.innerHeight - 4) continue;
-      var cx = b.left + b.width * 0.5, cy = b.top + 10;
-      var clear = true;
-      for (var t = 0.1; t <= 1.0001; t += 0.1) {
-        if (ptInTextBox(hx + (cx - hx) * t, hy + (cy - hy) * t)) { clear = false; break; }
+      if (b.bottom < 8 || b.top > vh - 8 || b.right < 8 || b.left > vw - 8) continue;
+      /* the nearest point on its top edge, not its centre: the shortest run is the
+         one that crosses the least copy */
+      var px = clamp(hx, b.left + 10, b.right - 10);
+      var py = b.top + 4;
+      var d = Math.abs(px - hx) + Math.abs(py - hy);
+      if (d > 1500) continue;
+      /* the curve the strand will actually draw, sampled the way the cut samples it.
+         The last tenth is the card itself, so it is not tested for copy. */
+      var mx = (hx + px) / 2 + (py - hy) * 0.02, my = (hy + py) / 2 - (px - hx) * 0.02;
+      var cross = 0;
+      for (var t = 0.06; t <= 0.90; t += 0.02) {
+        var it = 1 - t;
+        var qx = it * it * hx + 2 * it * t * mx + t * t * px;
+        var qy = it * it * hy + 2 * it * t * my + t * t * py;
+        if (ptInTextBox(qx, qy)) { cross++; break; }
       }
-      if (!clear) continue;
-      var d = Math.abs(cx - posX) + Math.abs(cy - posY);
-      if (d < bestD) { bestD = d; best = { x: cx, y: cy, node: cands[i].className || cands[i].id }; }
+      if (cross && !handInCopy) continue;
+      if (d < bestD) { bestD = d; best = { x: px, y: py, node: cands[i].className || cands[i].id, edge: 'top', crossings: 0 }; }
     }
     return best;
   }
@@ -1245,7 +1258,24 @@
     /* faded out means he is not there: a web with no spider is a glitch */
     if (lastDrawOp === 0) { showStrand(strands[0], false); showStrand(strands[1], false); showStrand(strands[2], false); return; }
     var LT = legalTarget();
-    window.__strandAim = LT ? { at: LT.node, x: Math.round(LT.x), y: Math.round(LT.y) } : null;
+    window.__strandAim = LT ? { at: LT.node, x: Math.round(LT.x), y: Math.round(LT.y), edge: LT.edge, crossings: LT.crossings } : null;
+    if (LT) {
+      /* one strand, from his hand to the nearest piece of work: the run is short and
+         it crosses nothing, which is the whole point of it */
+      var hpE = handPt();
+      if (hpE) {
+        var wasOnE = strands[0].on;
+        strandPath(strands[0], hpE[0], hpE[1], LT.x, LT.y, 0.02);
+        if (!wasOnE) burstAt(strands[0], LT.x, LT.y, now, 11);
+        showStrand(strands[0], true);
+        showStrand(strands[1], false);
+        showStrand(strands[2], false);
+        if (patchG) patchG.setAttribute('opacity', '0');
+        strandBox = { l: Math.min(LT.x, hpE[0]), t: Math.min(LT.y, hpE[1]),
+                      r: Math.max(LT.x, hpE[0]), b: Math.max(LT.y, hpE[1]) };
+        return;
+      }
+    }
     var y = window.pageYOffset;
     var cl2 = p.left - window.pageXOffset, cr = p.right - window.pageXOffset;
     var cw = cr - cl2, edgeY = p.top - y, chh = p.bottom - p.top;
@@ -1832,4 +1862,7 @@
     setFrames: registerFrames,
     get line() { return sayShown ? say.textContent : null; }
   };
+  /* measurement only: put him in the state where the strand fires, so a probe can
+     count how often it draws and where it lands */
+  window.__previewExplain = function () { try { settle(); } catch (e) {} };
 })();

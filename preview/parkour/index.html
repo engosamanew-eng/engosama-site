@@ -3579,5 +3579,41 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
                     isOpen: function () { return hd.classList.contains('menu-open'); } };
 })();
 </script>
+<style id="preview-nodl">
+  /* his media is not a file to be saved: no callout, no selection, no drag ghost */
+  img,video,picture{-webkit-touch-callout:none;-webkit-user-select:none;-moz-user-select:none;
+    user-select:none;-webkit-user-drag:none}
+</style>
+<script id="preview-nodl-js">
+(function () {
+  /* No context menu, no drag-start and no long-press callout on his media, and
+     every video carries nodownload with picture-in-picture off. His own editor is
+     exempt: while <html> carries data-editor, none of this runs. Images keep their
+     pointer events, because the portrait follows the pointer and the cards open
+     on a tap. */
+  function inEditor() { return document.documentElement.hasAttribute('data-editor'); }
+  function isMedia(t) { return !!(t && t.closest && t.closest('img,video,picture')); }
+  document.addEventListener('contextmenu', function (e) {
+    if (!inEditor() && isMedia(e.target)) e.preventDefault();
+  }, true);
+  document.addEventListener('dragstart', function (e) {
+    if (!inEditor() && isMedia(e.target)) e.preventDefault();
+  }, true);
+  function harden() {
+    var vs = document.querySelectorAll('video');
+    for (var i = 0; i < vs.length; i++) {
+      var v = vs[i];
+      if (v.getAttribute('controlsList') !== 'nodownload') v.setAttribute('controlsList', 'nodownload');
+      if (!v.hasAttribute('disablePictureInPicture')) v.setAttribute('disablePictureInPicture', '');
+      v.disablePictureInPicture = true;
+    }
+  }
+  harden();
+  /* the lightbox builds its video on a click, so re-run after one */
+  document.addEventListener('click', function () { setTimeout(harden, 0); }, true);
+  window.addEventListener('load', harden);
+  window.__nodl = { on: true, harden: harden };
+})();
+</script>
 </body>
 </html>

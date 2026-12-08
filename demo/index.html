@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scroll choreography — trial sample</title>
+<style>
+  :root{--lime:#C8FF3D;--bg:#08080B;--fg:#F2F2F7;--muted:#9A9AA8}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+  #scroller{height:520vh;position:relative}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+  .layer{position:fixed;inset:0;z-index:2;pointer-events:none;will-change:transform}
+  .l1{display:flex;align-items:center;justify-content:center}
+  .l1 h1{font-size:clamp(30px,6vw,84px);font-weight:900;letter-spacing:-.02em;margin:0;text-align:center;line-height:1.05}
+  .l1 p{margin:14px 0 0;color:var(--muted);font-size:clamp(12px,1.4vw,16px);text-align:center}
+  .l2{z-index:3}
+  .l2 .k{position:absolute;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--lime)}
+  .l2 .k.a{top:18%;left:6%}
+  .l2 .k.b{top:62%;right:6%}
+  .l2 .k.c{bottom:14%;left:10%}
+  #hud{position:fixed;z-index:9;bottom:12px;left:12px;font:600 11px/1.5 ui-monospace,monospace;color:var(--lime);
+    background:rgba(8,8,11,.72);border:1px solid rgba(200,255,61,.32);border-radius:10px;padding:8px 10px;pointer-events:none}
+  #hud b{color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<div id="scroller"></div>
+<canvas id="gl"></canvas>
+<div class="layer l1" id="l1"><div><h1>أسامة عبدالناصر</h1><p>حركة مونتاج وموشن — عيّنة تجربة</p></div></div>
+<div class="layer l2" id="l2">
+  <div class="k a">الشغل</div><div class="k b">الشهادات</div><div class="k c">تواصل</div>
+</div>
+<div id="hud">state <b id="st">hero</b> · progress <b id="pg">0.00</b> · fps <b id="fps">–</b></div>
+<script src="lib/three.min.js"></script>
+<script src="lib/gsap.min.js"></script>
+<script src="lib/ScrollTrigger.min.js"></script>
+<script>
+(function(){
+  gsap.registerPlugin(ScrollTrigger);
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var canvas = document.getElementById('gl');
+  var renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, alpha:true});
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 7);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  var key = new THREE.DirectionalLight(0xffffff, 1.15); key.position.set(2.4, 3, 4); scene.add(key);
+  var rim = new THREE.DirectionalLight(0xc8ff3d, 0.9); rim.position.set(-3, -1.5, 2); scene.add(rim);
+
+  var tex = new THREE.TextureLoader();
+  /* the stand-in: his own cut-out portrait on a plane. There is no GLB of him. */
+  var himMat = new THREE.MeshStandardMaterial({map:tex.load('../img/climber.png'), transparent:true, alphaTest:.35, roughness:.85, metalness:0});
+  var him = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.0), himMat);
+  him.position.set(0, -0.15, 0); scene.add(him);
+
+  var cards = [], certs = ['cert-05-8db1c8fc.jpg','cert-10-c7cbe20e.jpg','cert-02-d7a0219b.jpg','cert-08-19d45eef.jpg'];
+  var zs = [-2.6, -4.2, -5.6, -3.4], xs = [-2.5, 2.7, -1.2, 3.4], ys = [0.6, -0.8, 1.5, 1.2];
+  certs.forEach(function(f, i){
+    var m = new THREE.MeshStandardMaterial({map:tex.load('../work/design/'+f), roughness:.9, metalness:0});
+    var p = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), m);
+    p.position.set(xs[i], ys[i], zs[i]); p.rotation.y = (i % 2 ? -1 : 1) * 0.22;
+    scene.add(p); cards.push(p);
+  });
+
+  /* four named states, each held before the next move */
+  var STATES = {
+    hero:    {p:[0,0,7],     r:[0,0,0],       fov:45, him:[0,-0.15,0], himR:0},
+    work:    {p:[1.5,0.5,4.7], r:[0,-0.30,0.04], fov:40, him:[-0.35,-0.2,0.2], himR:-0.22},
+    gallery: {p:[-1.7,-0.4,4.2], r:[0,0.36,-0.05], fov:56, him:[0.45,-0.1,-0.1], himR:0.3},
+    contact: {p:[0,0.15,3.1],  r:[0,0,0],       fov:34, him:[0,-0.1,0.35], himR:0}
+  };
+  var tl = gsap.timeline({defaults:{ease:'power2.inOut', duration:1.7},
+    scrollTrigger:{trigger:'#scroller', start:'top top', end:'bottom bottom', scrub: reduce ? true : 1, invalidateOnRefresh:true}});
+  function state(name){
+    var s = STATES[name];
+    tl.to(camera.position, {x:s.p[0], y:s.p[1], z:s.p[2]});
+    tl.to(camera.rotation, {x:s.r[0], y:s.r[1], z:s.r[2]}, '<');
+    tl.to(camera, {fov:s.fov, onUpdate:function(){ camera.updateProjectionMatrix(); }}, '<');
+    tl.to(him.position, {x:s.him[0], y:s.him[1], z:s.him[2]}, '<');
+    tl.to(him.rotation, {y:s.himR}, '<');
+    tl.to(cards[0].position, {x:xs[0]-1.1, y:ys[0]+0.3}, '<');
+    tl.to(cards[1].position, {x:xs[1]+0.9, y:ys[1]-0.4}, '<');
+    /* the hold: the timeline keeps running, nothing on the stage moves */
+    tl.to({}, {duration:1.1});
+  }
+  tl.set({}, {}, 0);
+  state('work'); state('gallery'); state('contact');
+  var TOTAL = tl.duration();
+
+  /* parallax: two text layers at different rates against the same scroll */
+  var vh = function(){ return innerHeight; };
+  gsap.to('#l1', {y:function(){ return -vh()*0.55; }, ease:'none', duration:TOTAL,
+    scrollTrigger:{trigger:'#scroller', start:'top top', end:'bottom bottom', scrub: reduce ? true : 1}});
+  gsap.to('#l2', {y:function(){ return -vh()*1.45; }, ease:'none', duration:TOTAL,
+    scrollTrigger:{trigger:'#scroller', start:'top top', end:'bottom bottom', scrub: reduce ? true : 1}});
+  gsap.to('#l1', {opacity:.15, ease:'none', duration:TOTAL*0.5,
+    scrollTrigger:{trigger:'#scroller', start:'top top', end:'40% top', scrub:true}});
+
+  var stEl = document.getElementById('st'), pgEl = document.getElementById('pg'), fpsEl = document.getElementById('fps');
+  var names = ['hero','work','gallery','contact'], fpsN = 0, fpsT = 0;
+  function label(){
+    var p = window.__demo ? window.__demo.progress : 0;
+    var i = Math.min(3, Math.floor(p * 4 + 0.15));
+    if (stEl.textContent !== names[i]) stEl.textContent = names[i];
+    pgEl.textContent = p.toFixed(2);
+  }
+  function frame(t){
+    if (!fpsT) fpsT = t;
+    fpsN++;
+    if (t - fpsT > 500) { fpsEl.textContent = Math.round(fpsN * 1000 / (t - fpsT)); fpsN = 0; fpsT = t; }
+    renderer.render(scene, camera);
+    label();
+    requestAnimationFrame(frame);
+  }
+  function resize(){
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
+
+  /* read-outs so the numbers in the report are measured, not claimed */
+  window.__demo = {
+    get progress(){ var st = tl.scrollTrigger; return st ? st.progress : 0; },
+    get state(){ return stEl.textContent; },
+    get camera(){ return {p:[+camera.position.x.toFixed(3), +camera.position.y.toFixed(3), +camera.position.z.toFixed(3)],
+                          r:[+camera.rotation.x.toFixed(3), +camera.rotation.y.toFixed(3), +camera.rotation.z.toFixed(3)],
+                          fov:+camera.fov.toFixed(2)}; },
+    get layers(){ var a = getComputedStyle(document.getElementById('l1')).transform, b = getComputedStyle(document.getElementById('l2')).transform;
+                  var y = function(m){ if(!m||m==='none') return 0; var n=m.match(/matrix\(([^)]+)\)/); return n ? +n[1].split(',')[5] : 0; };
+                  return {l1:+y(a).toFixed(1), l2:+y(b).toFixed(1)}; },
+    get three(){ return {three:typeof THREE, gsap:typeof gsap, scrollTrigger:typeof ScrollTrigger, rev:THREE.REVISION, canvas:[canvas.width, canvas.height], calls:renderer.info.render.calls}; },
+    get timeline(){ return {duration:+tl.duration().toFixed(2), time:+tl.time().toFixed(2), states:Object.keys(STATES)}; }
+  };
+})();
+</script>
+</body>
+</html>

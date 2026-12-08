@@ -1821,7 +1821,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      speechSynthesis audio cannot be read back, so the mouth is driven by the
      utterance itself: onboundary fires once per word with its offset, and between
      two words we run an open/close cycle. Rest pose the moment the sentence ends. */
-  var mouth = null, mOn = false, mPhase = 0, mAmp = 0, mRaf = 0;
+  var mouth = null, mOn = false, mPhase = 0, mAmp = 0, mRaf = 0, mAudio = false;
   function mouthInit(){
     if (mouth) return mouth;
     var stack = document.getElementById('fstack');
@@ -1835,9 +1835,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function mouthFrame(){
     if (!mOn) return;
     mPhase += 0.58;
-    mAmp *= 0.988;
     var osc = 0.5 + 0.5 * Math.sin(mPhase);
-    var v = mAmp * (0.32 + 0.68 * osc);
+    /* with a clip playing the amplitude comes from the clip's own sound: the jaw
+       moves because the audio moves, and a silent moment closes the mouth */
+    if (!mAudio) mAmp *= 0.988;
+    var v = mAmp * (mAudio ? 1 : (0.32 + 0.68 * osc));
     /* the lips are drawn in one fixed spot, so the patch only belongs on the face
        while the face is still near the front. Past a quarter turn it fades out
        completely, which keeps it off the beard and the cheek in profile. */
@@ -1914,8 +1916,52 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }, true);
   function clipStop(){
     if (clipCur) { try { clipCur.pause(); clipCur.currentTime = 0; } catch (e) {} clipCur = null; }
-    mouthStop(); clipBusy(false);
+    mouthAudioStop(); mouthStop(); clipBusy(false);
   }
+  /* ---------- the mouth is driven by the sound, not by a timer ----------
+     The clip is routed through an AnalyserNode and its RMS sets the openness, with
+     a fast attack and a slow release so it does not chatter on every sample. If
+     the graph cannot be built, or it reads silence for a full second while the
+     clip is playing, the mouth falls back to continuous movement: a frozen jaw on
+     a speaking character is worse than a busy one. */
+  var actx = null, analyser = null, aBuf = null, aRaf = 0, aSilent = 0;
+  function analyserFor(a){
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!actx) {
+        actx = new AC();
+        analyser = actx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.4;
+        aBuf = new Uint8Array(analyser.fftSize);
+      }
+      if (!a.__src) { a.__src = actx.createMediaElementSource(a); a.__src.connect(analyser); analyser.connect(actx.destination); }
+      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+      return true;
+    } catch (e) { return false; }
+  }
+  function mouthLoop(){
+    if (!mOn || !analyser || !clipCur) { mAudio = false; return; }
+    analyser.getByteTimeDomainData(aBuf);
+    var sum = 0;
+    for (var i = 0; i < aBuf.length; i++) { var d = (aBuf[i] - 128) / 128; sum += d * d; }
+    var rms = Math.sqrt(sum / aBuf.length);
+    var target = Math.min(1, rms * 7);
+    mAmp = target > mAmp ? target : mAmp * 0.75 + target * 0.25;   /* fast in, slow out */
+    if (target > 0.03) aSilent = 0; else aSilent += 16;
+    if (aSilent > 1000) { mAudio = false; return; }                 /* silent a full second: back to continuous */
+    mAudio = true;
+    aRaf = requestAnimationFrame(mouthLoop);
+  }
+  function mouthAudioStart(a){
+    if (!analyserFor(a)) { mAudio = false; return; }
+    aSilent = 0;
+    cancelAnimationFrame(aRaf);
+    aRaf = requestAnimationFrame(mouthLoop);
+  }
+  function mouthAudioStop(){ cancelAnimationFrame(aRaf); mAudio = false; }
+
   function playClip(url){
     clipStop();
     var a = clipEls[url], cold = false;
@@ -1933,6 +1979,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (cold) clipBusy(true);
     try { a.currentTime = 0; } catch (e) {}   /* a second tap restarts, never layers */
     mouthStart();
+    mouthAudioStart(a);
     var pr = a.play();
     if (pr && pr.catch) pr.catch(function(){ mouthStop(); clipBusy(false); });
     return true;
@@ -1947,6 +1994,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     clipEls[M[k]] = a;
   });
   window.__say = function(text){ return speak(text); };
+  window.__mouthMode = function(){ return mAudio ? 'audio' : 'continuous'; };
   window.__clipState = function(){
     return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
                        currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;

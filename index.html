@@ -623,6 +623,13 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
 .about.lit .quote,.about.lit .quote-by{opacity:1;transform:none}
 .about .quote em{transition:color 1.2s cubic-bezier(.22,1,.36,1)}
 .about.lit .quote em{color:#FFD9A0}
+  /* ---------- the page arrives one element at a time ----------
+     Each element is observed on its own, so a grid arrives as a wave: every card
+     crosses the line at its own moment, not because a parent released it. */
+  .rv{opacity:0;transform:translateY(40px);filter:blur(6px);
+    transition:opacity 1s cubic-bezier(.2,.7,.1,1),transform 1s cubic-bezier(.2,.7,.1,1),filter 1s cubic-bezier(.2,.7,.1,1)}
+  .rv.in{opacity:1;transform:none;filter:none}
+  @media(prefers-reduced-motion:reduce){.rv,.rv.in{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}}
 /* the one lit moment gets a screen of its own: one sentence, and room around it */
 .about{display:grid;align-items:center;min-height:56vh;padding:40px 0}
 @media (min-width:901px){.about{min-height:64vh;padding:60px 0}}
@@ -1614,24 +1621,40 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     });
   });
 
-  // section reveals: 24px rise, 60ms stagger, triggered at 15% visibility
-  var sections = document.querySelectorAll('.work, .serv, .about, footer');
+  /* ---------- the page arrives one element at a time ----------
+     Each element is observed on its own: chapter lines, category heads, work
+     cards, certificate tiles, service rows and the contact block. Nothing is
+     grouped and nothing is staggered, so the wave a grid makes comes from
+     geometry - each card crossing the line at its own moment. */
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reduce && 'IntersectionObserver' in window) {
-    sections.forEach(function(sec){
-      sec.classList.add('reveal');
-      Array.prototype.forEach.call(sec.children, function(ch, i){
-        ch.style.transitionDelay = (i * 60) + 'ms';
-      });
-    });
+  var aboutSec = document.querySelector('.about');
+  if (reduce) {
+    if (aboutSec) aboutSec.classList.add('lit');
+  } else if ('IntersectionObserver' in window) {
+    var rv = document.querySelectorAll('.chapter .ch-in > *, .work .cat-h, .work .shot, .serv .shead > *, .serv .rows .row, #ch-end .wrap > *');
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(e){
         if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
       });
-    }, {threshold: 0, rootMargin: '0px 0px -12% 0px'});
-    sections.forEach(function(sec){ io.observe(sec); });
-    // safety: never leave a section hidden
-    setTimeout(function(){ sections.forEach(function(sec){ sec.classList.add('in'); }); }, 4000);
+    }, {threshold: .15, rootMargin: '0px 0px -40px 0px'});
+    Array.prototype.forEach.call(rv, function(el){ el.classList.add('rv'); io.observe(el); });
+    /* the lit sentence has its own switch and nothing on the page was setting
+       it: without this the quote sits at opacity 0 for good */
+    if (aboutSec) {
+      var io2 = new IntersectionObserver(function(es){
+        es.forEach(function(e){ if (e.isIntersecting) { aboutSec.classList.add('lit'); io2.disconnect(); } });
+      }, {threshold: .2});
+      io2.observe(aboutSec);
+    }
+    /* nothing that is on screen is ever left hidden */
+    var guard = setInterval(function(){
+      var left = document.querySelectorAll('.rv:not(.in)');
+      if (!left.length) { clearInterval(guard); return; }
+      for (var k = 0; k < left.length; k++) {
+        var r = left[k].getBoundingClientRect();
+        if (r.top < innerHeight && r.bottom > 0) left[k].classList.add('in');
+      }
+    }, 700);
   }
 })();
 </script>

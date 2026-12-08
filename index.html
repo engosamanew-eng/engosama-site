@@ -662,11 +662,30 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
     header{position:sticky;top:0;z-index:120;background:rgba(8,8,11,.94);
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
       transition:transform .26s cubic-bezier(.22,1,.36,1)}
-    /* scrolling down is clean: the bar leaves the frame and comes back on the
-       first upward gesture, so the pill is always one small gesture away */
-    header.is-hidden{transform:translateY(-102%)}
+    /* the bar no longer leaves the frame at this width: it now carries the talk
+       control, and a control that slides away while you scroll down is the same
+       dead control this was meant to fix. It is 67px and solid, so it stays. */
+    header.is-hidden{transform:none}
     .snd{position:static;inset:auto;width:34px;height:34px;padding:0;justify-content:center;gap:0;flex:none}
     .snd .snd-lbl{display:none}
+    /* the talk control docks in the sticky header at this width: under the
+       portrait it sat below the fold and faded before a thumb could reach it,
+       so on a phone the one control a visitor was meant to talk to did not
+       exist. In the header it is on arrival, at every scroll position, never
+       over body copy, and it never fades while it is the primary control. */
+    .nav-right .talkwrap.docked{position:static;transform:none;display:block;width:auto;
+      max-width:none;margin:0;opacity:1!important;pointer-events:auto!important}
+    .nav-right .talkwrap.docked .talkcap{display:none}
+    .nav-right .talkwrap.docked .talkbtn{width:34px;height:34px;padding:0;border-radius:50%;
+      display:inline-flex;align-items:center;justify-content:center;font-size:0;
+      box-shadow:0 4px 14px rgba(200,255,61,.22)}
+    /* a drawn microphone, not an emoji: the glyph must not depend on the phone's
+       emoji font, and it has to read differently from the sound toggle beside it */
+    .nav-right .talkwrap.docked .talkbtn::before{content:'';width:16px;height:16px;
+      background:currentColor;
+      -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a3%203%200%200%200-3%203v6a3%203%200%200%200%206%200V5a3%203%200%200%200-3-3zM5%2011a1%201%200%200%201%202%200%205%205%200%200%200%2010%200%201%201%200%200%201%202%200%207%207%200%200%201-6%206.93V21h2a1%201%200%200%201%200%202H9a1%201%200%200%201%200-2h2v-3.07A7%207%200%200%201%205%2011z%27%2F%3E%3C%2Fsvg%3E") center/16px 16px no-repeat;
+      mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a3%203%200%200%200-3%203v6a3%203%200%200%200%206%200V5a3%203%200%200%200-3-3zM5%2011a1%201%200%200%201%202%200%205%205%200%200%200%2010%200%201%201%200%200%201%202%200%207%207%200%200%201-6%206.93V21h2a1%201%200%200%201%200%202H9a1%201%200%200%201%200-2h2v-3.07A7%207%200%200%201%205%2011z%27%2F%3E%3C%2Fsvg%3E") center/16px 16px no-repeat}
+    .nav-right .talkwrap.docked .talkbtn.playing{background:#EDEDF2}
     /* a fixed control owns the bottom band at this width, so every section
        keeps its last line clear of it */
     section{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
@@ -1257,7 +1276,7 @@ body[data-weather="cold"] .g2{opacity:.8}
     if (g1) g1.style.transform = 'translate(' + (px * -30).toFixed(1) + 'px,' + ((py * -18) - sy * 0.35).toFixed(1) + 'px)';
     if (g2) g2.style.transform = 'translate(' + (px * -20).toFixed(1) + 'px,' + ((py * 12) - sy * 0.22).toFixed(1) + 'px)';
     var tw = document.querySelector('.talkwrap');
-    if (tw) {
+    if (tw && !tw.classList.contains('docked')) {
       var to = Math.max(0, 1 - sScroll / 110);
       tw.style.opacity = to.toFixed(2);
       tw.style.pointerEvents = to < 0.2 ? 'none' : '';
@@ -2197,6 +2216,31 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     for (var i = h.childNodes.length - 1; i >= 0; i--) {
       if (h.childNodes[i].nodeType === 3 && h.childNodes[i].textContent.trim()) { h.childNodes[i].textContent = txt; break; }
     }
+  })();
+
+  /* ---------- phone: the talk control lives in the header ----------
+     At phone width it moves out of the hero and into the sticky bar, because
+     below the portrait it was off-screen on arrival and gone by scroll 100.
+     The same button, not a copy: one control, one handler. */
+  (function(){
+    var btn = document.getElementById('talkBtn');
+    var wrap = btn && btn.closest ? btn.closest('.talkwrap') : null;
+    var nr = document.querySelector('header .nav-right');
+    if (!wrap || !nr) return;
+    var home = wrap.parentNode, anchor = wrap.nextSibling;
+    function place(){
+      var phone = window.innerWidth <= 720;
+      if (phone) {
+        if (wrap.parentNode !== nr) nr.insertBefore(wrap, nr.firstChild);
+        wrap.classList.add('docked');
+      } else {
+        if (wrap.parentNode !== home) home.insertBefore(wrap, anchor);
+        wrap.classList.remove('docked');
+      }
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('orientationchange', place);
   })();
 
   /* ---------- he talks on demand ---------- */

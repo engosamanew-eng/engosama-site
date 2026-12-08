@@ -280,7 +280,11 @@
              touch, and a lying pose that covers a heading is the defect we removed */
           var pp = perchFor(sz);
           var src = f.src;
-          if (pp && Math.abs(f.y + sz.h - pp.y) < 3) {
+          /* no card under him means he stands on the bottom edge of the screen,
+             and that edge runs straight through the sound control: it is a place
+             to stand, so it gets the same clear-spot search as a card */
+          if (!pp) pp = { y: global.innerHeight, x0: 0, x1: global.innerWidth, kind: 'floor' };
+          if (pp && (!perchFor(sz) || Math.abs(f.y + sz.h - pp.y) < 3)) {
             var copy = copyRects();
             var spot = null;
             if (METRICS[key(src)]) spot = safeSpot(sz, src, x, pp.y, copy, f.face);

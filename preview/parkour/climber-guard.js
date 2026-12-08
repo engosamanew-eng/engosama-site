@@ -761,7 +761,9 @@
        header, above the fold edge. The rail lip wins when it fits, otherwise the
        next real edge down. Pose, strand and bubble all read from this target, so
        they move with him as one unit. */
-    if (!travel && (cur === 'rest' || cur === 'sit')) {
+    /* every pose that stands or sits snaps to the edge: the long-idle poses used
+       to fall through to the margin and leave him sitting on nothing */
+    if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
       if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; }
       else { fitScale = 1; }

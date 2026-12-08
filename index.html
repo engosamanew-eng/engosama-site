@@ -226,6 +226,12 @@
      and says one short line in his own voice. Tapping him opens the assistant. */
   #climberWrap{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
   #climberWeb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  /* a drawn line under a lying body: the section's own border-top computes 0px, so
+     a figure asleep on the seam rests on nothing. This is the surface, drawn to his
+     footprint, and it only exists while he is lying on a section edge. */
+  #climberLedge{position:absolute;left:0;top:0;height:2px;width:0;border-radius:2px;
+    background:linear-gradient(90deg,rgba(242,246,255,0),rgba(242,246,255,.55) 18%,rgba(242,246,255,.55) 82%,rgba(242,246,255,0));
+    opacity:0;transition:opacity 180ms linear;pointer-events:none}
   #climberWeb path{fill:none;stroke:rgba(242,246,255,.92);stroke-linecap:round}
   #cwMain{stroke-width:1.7}
   #cwSide{stroke-width:.9;opacity:.55}
@@ -791,7 +797,8 @@ body[data-weather="cold"] .g2{opacity:.8}
 </section>
 
 <div id="climberWrap">
-  <svg id="climberWeb" aria-hidden="true" focusable="false"><path id="cwSide" d=""></path><path id="cwMain" d=""></path></svg>
+  <svg id="climberWeb" aria-hidden="true" focusable="false"><defs><mask id="cwMask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect x="0" y="0" width="100%" height="100%" fill="#fff"></rect><rect id="cwHole" x="0" y="0" width="0" height="0" fill="#000"></rect></mask></defs><path id="cwSide" d="" mask="url(#cwMask)"></path><path id="cwMain" d="" mask="url(#cwMask)"></path></svg>
+  <div id="climberLedge" aria-hidden="true"></div>
   <button id="climberHit" type="button" aria-label="اتكلم مع أسامة — اسألني عن شغله"><img id="climber" src="img/climber-frames/rest/sit.webp" alt="" decoding="async"></button>
   <div id="climberSay" role="status" aria-live="polite"></div>
 </div>
@@ -2612,6 +2619,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var cl = document.getElementById('climber');
   var hit = document.getElementById('climberHit');
   var web = document.getElementById('climberWeb');
+  var ledgeEl = document.getElementById('climberLedge');
+  /* the web layer sits above the page, so a heading cannot occlude it by stacking.
+     This mask is the heading's own rect punched out of the strand, which makes the
+     line disappear behind the words instead of ending in the air above them. */
+  var holeEl = document.getElementById('cwHole');
   var say = document.getElementById('climberSay');
   if (!wrap || !cl || !hit) return;
 
@@ -3194,6 +3206,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     attached = travel ? false : isAttached;
     actIdx = travel ? actIdx : ai;
+    /* the ledge is drawn only while a lying frame is on a section edge, sized to
+       his body and sitting exactly under it */
+    if (ledgeEl) {
+      var lying = !travel && (cur === 'sleep' || cur === 'blanket') && onSectionLedge();
+      if (lying) {
+        var lw = Math.round(bw * 0.92);
+        ledgeEl.style.width = lw + 'px';
+        ledgeEl.style.transform = 'translate3d(' + Math.round(posX + (bw - lw) / 2) + 'px,' + Math.round(posY + bh - 1) + 'px,0)';
+        ledgeEl.style.opacity = '1';
+      } else {
+        ledgeEl.style.opacity = '0';
+      }
+    }
   }
 
   /* ---------- his web: a glowing strand, a burst where it lands, and the swing ---------- */
@@ -3272,6 +3297,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   function showStrand(s, on) {
+    if (!on && holeEl && s === strands[0]) holeEl.setAttribute('width', 0);
     s.on = on;
     s.g.style.opacity = on ? '1' : '0';
   }
@@ -3449,8 +3475,20 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var htx, hty;
       /* land on the heading edge nearest his hand, so the line approaches it
          from outside and never runs through the words */
-      if (hr && hr.width > 40) { htx = hr.left + Math.min(hr.width * 0.5, 80); hty = (hhy <= hr.top) ? hr.top : hr.bottom; }
-      else { htx = Math.max(8, p.left - window.pageXOffset + 10); hty = p.top - y; }
+      if (hr && hr.width > 40) {
+        /* the tip runs on past the heading's edge and is masked away by the heading
+           block, so it reads as anchored behind the word with no cap in the air */
+        var into = Math.max(10, Math.round(hr.height * 0.45));
+        htx = hr.left + Math.min(hr.width * 0.5, 80);
+        hty = (hhy <= hr.top) ? hr.top + into : hr.bottom - into;
+        if (holeEl) {
+          holeEl.setAttribute('x', hr.left); holeEl.setAttribute('y', hr.top);
+          holeEl.setAttribute('width', hr.width); holeEl.setAttribute('height', hr.height);
+        }
+      } else {
+        htx = Math.max(8, p.left - window.pageXOffset + 10); hty = p.top - y;
+        if (holeEl) holeEl.setAttribute('width', 0);
+      }
       strandPath(strands[0], hhx, hhy, htx, hty, 0.02);
       showStrand(strands[0], true);
       showStrand(strands[1], false);

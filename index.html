@@ -647,7 +647,7 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
 .snd svg{width:15px;height:15px;display:block;flex:none}
 .snd .wave{opacity:0;transition:opacity .3s}
 .snd.on{color:#C8FF3D;border-color:rgba(200,255,61,.45);background:rgba(16,20,10,.92)}
-.snd.on .wave{opacity:1}
+.snd:not(.muted) .wave{opacity:1}
 .snd .bar1,.snd .bar2{transform-origin:50% 50%}
 .snd.on .bar1{animation:sndBar 1.9s ease-in-out infinite}
 .snd.on .bar2{animation:sndBar 1.9s ease-in-out .35s infinite}
@@ -691,12 +691,9 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
     section{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
     footer{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   }
-.snd:not(.on) .snd-x{display:block}
-.snd.on .snd-off{display:none}
+.snd.muted .snd-x{display:block}
 /* muted is its own state: the cross, dimmed, whatever the UI-sound state is */
 .snd.muted{color:#8f8f9b;border-color:rgba(255,255,255,.14);background:rgba(12,12,17,.92)}
-.snd.muted .snd-off{display:none}
-.snd.muted .snd-x{display:block}
 
 /* ---------- 9. phone: the work gets room to be looked at ---------- */
 @media (max-width:600px){

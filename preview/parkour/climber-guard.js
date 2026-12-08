@@ -966,11 +966,13 @@
        curve from his hand and stop it at the first box it would enter, so the web
        ends at the edge of the words instead of crossing them. */
     var keep = 1;
-    for (var st2 = 0.1; st2 <= 1.0001; st2 += 0.1) {
+    /* 0.02, not 0.1: a thin label can sit between coarse steps and the line
+       would pass straight over it while reporting no cut */
+    for (var st2 = 0.02; st2 <= 1.0001; st2 += 0.02) {
       var it = 1 - st2;
       var qx = it * it * hx + 2 * it * st2 * mx + st2 * st2 * tx;
       var qy = it * it * hy + 2 * it * st2 * my + st2 * st2 * ty;
-      if (ptInTextBox(qx, qy)) { keep = Math.max(0, st2 - 0.1); break; }
+      if (ptInTextBox(qx, qy)) { keep = Math.max(0, st2 - 0.02); break; }
       keep = st2;
     }
     s.cutKeep = keep;

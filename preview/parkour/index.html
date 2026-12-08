@@ -2722,10 +2722,13 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
       if (e === hit) continue;
-      if (e.closest && e.closest('#climberWrap')) continue;
+      var isSay = (say && (e === say || (e.closest && e.closest('#climberSay'))));
+      if (!isSay && e.closest && e.closest('#climberWrap')) continue;
       var b = e.getBoundingClientRect();
       if (b.width < 4 || b.height < 4) continue;
       if (b.bottom < -30 || b.top > window.innerHeight + 30) continue;
+      /* the bubble he talks in is a box of words like any other */
+      if (isSay && say && (say.style.visibility === 'hidden' || say.style.opacity === '0')) continue;
       textBoxes.push([b.left, b.top, b.right, b.bottom]);
     }
     textBoxesAt = Date.now();
@@ -2957,6 +2960,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     for (var i = 0; i < nodes.length; i++) {
       var b = nodes[i].getBoundingClientRect();
       if (b.width < 140 || b.height < 110) continue;
+      /* the ticker is a moving line of words: standing on it is standing on text */
+      if (nodes[i].closest && (nodes[i].closest('.marq') || nodes[i].closest('[class*="marq"]'))) continue;
       if (nodes[i].tagName === 'SECTION' && (b.width < 200 || b.height < 320)) continue;
       var guard = null;
       if (narrow && nodes[i].tagName === 'SECTION') {
@@ -3409,6 +3414,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     } else {
       drawX = clearX;
     }
+    lastDrawOp = drawOp;
     window.__climberGuard = { boxes: textBoxes.length, pos: [Math.round(drawX), Math.round(drawY), bw, bh],
                               moved: (drawX !== posX || drawY !== posY), hidden: drawOp === 0,
                               hits: boxHitsText(drawX, drawY, bw, bh) };
@@ -3448,7 +3454,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   /* ---------- his web: a glowing strand, a burst where it lands, and the swing ---------- */
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.getElementById('climberWeb');
-  var strands = [], patchG = null, patchLines = [], patchRings = [];
+  var strands = [], patchG = null, patchLines = [], patchRings = [], lastDrawOp = 1;
 
   function mk(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
@@ -3518,8 +3524,33 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     s.at = now;
   }
 
+  function ptInTextBox(x, y) {
+    for (var i = 0; i < textBoxes.length; i++) {
+      var t = textBoxes[i];
+      if (x > t[0] - 6 && x < t[2] + 6 && y > t[1] - 6 && y < t[3] + 6) return true;
+    }
+    return false;
+  }
   function strandPath(s, hx, hy, tx, ty, bow) {
     var mx = (hx + tx) / 2 + (ty - hy) * (bow || 0), my = (hy + ty) / 2 - (tx - hx) * (bow || 0);
+    /* the strand is his: it must not run over copy or a control either. Walk the
+       curve from his hand and stop it at the first box it would enter, so the web
+       ends at the edge of the words instead of crossing them. */
+    var keep = 1;
+    for (var st2 = 0.1; st2 <= 1.0001; st2 += 0.1) {
+      var it = 1 - st2;
+      var qx = it * it * hx + 2 * it * st2 * mx + st2 * st2 * tx;
+      var qy = it * it * hy + 2 * it * st2 * my + st2 * st2 * ty;
+      if (ptInTextBox(qx, qy)) { keep = Math.max(0, st2 - 0.1); break; }
+      keep = st2;
+    }
+    s.cutKeep = keep;
+    if (keep < 1) {
+      var itk = 1 - keep;
+      tx = itk * itk * hx + 2 * itk * keep * mx + keep * keep * tx;
+      ty = itk * itk * hy + 2 * itk * keep * my + keep * keep * ty;
+      mx = (hx + tx) / 2 + (ty - hy) * (bow || 0); my = (hy + ty) / 2 - (tx - hx) * (bow || 0);
+    }
     var d = 'M' + hx.toFixed(1) + ' ' + hy.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) +
             ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1);
     s.glow.setAttribute('d', d);
@@ -3527,11 +3558,36 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   function showStrand(s, on) {
+    /* a strand cut back to a stub points at nothing: better no web than a web over words */
+    if (on && typeof s.cutKeep === 'number' && s.cutKeep < 0.35) { on = false; s.blocked = true; } else if (on) { s.blocked = false; }
+    if (s === strands[0]) { window.__strandOn = on; window.__strandCut = s.cutKeep; }
     if (!on && holeEl && s === strands[0]) holeEl.setAttribute('width', 0);
     s.on = on;
     s.g.style.opacity = on ? '1' : '0';
   }
 
+  /* what he is allowed to point at: a card, a frame, the rail, the portrait. Never
+     a line of words. A target only counts if the line from his hand reaches it
+     without crossing copy. */
+  function legalTarget() {
+    var hp = handPt(), hx = hp[0], hy = hp[1];
+    var cands = document.querySelectorAll('.vcard, .pcard, .frame, .shot, .wcard, .wcard-frame, #heroPoster, .portrait, .lookHead');
+    var best = null, bestD = 1e9;
+    for (var i = 0; i < cands.length; i++) {
+      var b = cands[i].getBoundingClientRect();
+      if (b.width < 60 || b.height < 60) continue;
+      if (b.bottom < 4 || b.top > window.innerHeight - 4) continue;
+      var cx = b.left + b.width * 0.5, cy = b.top + 10;
+      var clear = true;
+      for (var t = 0.1; t <= 1.0001; t += 0.1) {
+        if (ptInTextBox(hx + (cx - hx) * t, hy + (cy - hy) * t)) { clear = false; break; }
+      }
+      if (!clear) continue;
+      var d = Math.abs(cx - posX) + Math.abs(cy - posY);
+      if (d < bestD) { bestD = d; best = { x: cx, y: cy, node: cands[i].className || cands[i].id }; }
+    }
+    return best;
+  }
   function handPt() {
     if (P[cur] && P[cur].ref === 'grip') return [posX + W * GRIP.x, posY + H * GRIP.y];
     var t = tipPt(facing);
@@ -3679,6 +3735,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function explain(now) {
     var p = perches[actIdx];
     if (!p) return;
+    /* faded out means he is not there: a web with no spider is a glitch */
+    if (lastDrawOp === 0) { showStrand(strands[0], false); showStrand(strands[1], false); showStrand(strands[2], false); return; }
+    var LT = legalTarget();
+    window.__strandAim = LT ? { at: LT.node, x: Math.round(LT.x), y: Math.round(LT.y) } : null;
     var y = window.pageYOffset;
     var cl2 = p.left - window.pageXOffset, cr = p.right - window.pageXOffset;
     var cw = cr - cl2, edgeY = p.top - y, chh = p.bottom - p.top;
@@ -3687,6 +3747,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var PB3 = poseBox(P[cur]);
       var fx = posX + PB3[0] * 0.5, fy = posY + PB3[1] * 0.97;
       var tx0 = cl2 + cw * 0.5, ty0 = edgeY + Math.min(20, chh * 0.04);
+      if (LT) { tx0 = LT.x; ty0 = LT.y; }
       var wasOn = strands[0].on;
       strandPath(strands[0], fx, fy, tx0, ty0, 0.02);
       if (!wasOn) burstAt(strands[0], tx0, ty0, now, 10);

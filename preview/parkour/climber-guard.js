@@ -1644,6 +1644,9 @@
     fadeWeb(now);
     if (oncePose && now >= onceUntil) { pose(oncePose); oncePose = null; }
 
+    /* the pin is his arrival: he has nowhere to travel from, so every frame is a
+       frame he is standing where he belongs */
+    if (onPhone() && !travel) arrivedAt = actIdx;
     var moving = (now - lastScrollAt) < MOVING_AFTER;
     var idleFor = now - lastScrollAt;
     if (travel) { st = 'travel'; }
@@ -1694,6 +1697,7 @@
         /* pinned: the page moving past him does not move him or drop his line */
         pose(idleFor > REST6 ? 'sitR' : 'sit');
         clRot = 0;
+        if (!sayShown && lastSaid !== actIdx && idleFor > SETTLE_AFTER && !oncePose) settle();
         if (sayShown) placeSayPhone(phonePin());
       } else if (!oncePose) {
         if (moving) {

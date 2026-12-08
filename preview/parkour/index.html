@@ -2734,7 +2734,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     try { window.dispatchEvent(new Event('scroll')); } catch (e) {}
   }
   document.addEventListener('wk:mood', function (e) { grade((e.detail || {}).mood); });
-  try { if (window.WORKS && WORKS.onMood) WORKS.onMood(function (s) { if (s) grade(s.mood); }); } catch (e) {}
+  function bindMood() { try { if (window.WORKS && WORKS.onMood) WORKS.onMood(function (s) { if (s) grade(s.mood); }); } catch (e) {} }
+  /* the works arrive from works.json now, so the first grade can land after this runs */
+  document.addEventListener('works:ready', bindMood);
+  bindMood();
   grade(work && work.getAttribute('data-wk-mood'));
 })();
 </script>

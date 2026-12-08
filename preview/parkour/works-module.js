@@ -28,164 +28,94 @@
     ? window.WORKS_MEDIA_BASE
     : (ASSET_BASE || 'https://instant-sequoia-tdx3s27-engosama.vercel.app/');
 
-  var WORKS = [
-    {
-      id: 'film-ahl-alquran',
-      mood: 'amber',
-      title: 'كُتّاب أهل القرآن',
-      title_en: "Ahl Al-Qur'an",
-      tag: 'إعلان كرتوني 3D · 2026',
-      tag_en: "3D animation · 2026",
-      dur: '1:03',
-      ratio: '16/9',
-      cat: 1,
-      poster: 'posters/film-ahl-alquran-5927fdaa.jpg',
-      video: 'work/film-ahl-alquran-5927fdaa.mp4'
-    },
-    {
-      id: 'pubg-teaser',
-      mood: 'neon',
-      title: 'تيزر جيمنج',
-      title_en: "PUBG Teaser",
-      tag: 'تيزر · 2026',
-      tag_en: "Game teaser · 2026",
-      dur: '0:13',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/pubg-teaser-e2d1695d.jpg',
-      video: 'work/pubg-teaser-e2d1695d.mp4'
-    },
-    {
-      id: 'fatiha',
-      mood: 'ivory',
-      title: 'الفاتحة',
-      title_en: "Al-Fatiha",
-      tag: 'موشن تايبوغرافي · 2026',
-      tag_en: "Kinetic typography · 2026",
-      dur: '0:57',
-      ratio: '9/16',
-      cat: 3,
-      poster: 'posters/fatiha-ef96f324.jpg',
-      video: 'work/fatiha-ef96f324.mp4'
-    },
-    {
-      id: 'dialogue-film',
-      mood: 'amber',
-      title: 'فيلم حواري',
-      title_en: "The Conversation",
-      tag: 'فيلم قصير · 2026',
-      tag_en: "Short film · 2026",
-      dur: '0:58',
-      ratio: '9/16',
-      cat: 1,
-      poster: 'posters/dialogue-film-911f162f.jpg',
-      video: 'work/dialogue-film-911f162f.mp4'
-    },
-    {
-      id: 'father-story',
-      mood: 'amber',
-      title: 'قصة الأب',
-      title_en: "A Father's Story",
-      tag: 'قصة قصيرة · 2026',
-      tag_en: "Short story · 2026",
-      dur: '0:33',
-      ratio: '9/16',
-      cat: 1,
-      poster: 'posters/father-story-1931a6ce.jpg',
-      video: 'work/father-story-1931a6ce.mp4'
-    },
-    {
-      id: 'ilm-vertical',
-      mood: 'amber',
-      title: 'فيلم تعليمي',
-      title_en: "The Explainer",
-      tag: 'موشن جرافيك · 2026',
-      tag_en: "Motion graphics · 2026",
-      dur: '0:45',
-      ratio: '9/16',
-      cat: 1,
-      poster: 'posters/ilm-vertical-054941fc.jpg',
-      video: 'work/ilm-vertical-054941fc.mp4'
-    },
-    {
-      id: 'dentist-reel',
-      mood: 'neon',
-      title: 'ريل عيادة أسنان',
-      title_en: "Dental Clinic Reel",
-      tag: 'ريل إعلاني · 2026',
-      tag_en: "Social reel · 2026",
-      dur: '0:30',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/dentist-reel-1446ae33.jpg',
-      video: 'work/dentist-reel-1446ae33.mp4'
-    },
-    {
-      id: 'kuttab-promo',
-      mood: 'neon',
-      title: 'برومو كُتّاب أهل القرآن',
-      title_en: "Ahl Al-Qur'an Promo",
-      tag: 'برومو · 2026',
-      tag_en: "Promo · 2026",
-      dur: '0:27',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/kuttab-promo-fc79caed.jpg',
-      video: 'work/kuttab-promo-fc79caed.mp4'
-    },
-    {
-      id: 'kuttab-zad',
-      mood: 'neon',
-      title: 'أكاديمية زاد العلمية',
-      title_en: "Zad Academy",
-      tag: 'برومو · 2026',
-      tag_en: "Promo · 2026",
-      dur: '0:40',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/kuttab-zad-ebebf8bb.jpg',
-      video: 'work/kuttab-zad-ebebf8bb.mp4'
-    },
-    {
-      id: 'kuttab-explainer',
-      mood: 'neon',
-      title: 'شرح كُتّاب أهل القرآن',
-      title_en: "Ahl Al-Qur'an, Explained",
-      tag: 'فيديو شرح · 2026',
-      tag_en: "Explainer · 2026",
-      dur: '0:27',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/kuttab-explainer-2162ecc6.jpg',
-      video: 'work/kuttab-explainer-2162ecc6.mp4'
-    },
-    {
-      id: 'hiring-ad',
-      mood: 'neon',
-      title: 'إعلان توظيف حضانة',
-      title_en: "We're Hiring",
-      tag: 'إعلان وظيفة · 2026',
-      tag_en: "Recruitment ad · 2026",
-      dur: '0:31',
-      ratio: '9/16',
-      cat: 2,
-      poster: 'posters/hiring-ad-92631cb2.jpg',
-      video: 'work/hiring-ad-92631cb2.mp4'
-    },
-    {
-      id: 'ex-message',
-      mood: 'ivory',
-      title: 'رسالة',
-      title_en: "The Message",
-      tag: 'موشن رسالة · 2026',
-      tag_en: "Kinetic message · 2026",
-      dur: '0:27',
-      ratio: '9/16',
-      cat: 3,
-      poster: 'posters/ex-message-f970f059.jpg',
-      video: 'work/ex-message-f970f059.mp4'
+  /* ------------------------------------------------------------------ data --
+     الأعمال مش هنا خلاص: هي في works.json جنب الكود، والصفحة بتقراه وبتتحقق
+     منه قبل ما ترسم أي كارت. الفايدة إن المحرر يقدر يكتب الملف ده لوحده من غير
+     ما يلمس الكود، والبناء بيفشل لو الملف غلط (validate-works.py).
+     القواعد هنا هي نفس قواعد البناء بالحرف: مسار البوستر لازم يبدأ بـ posters/
+     ومسار الفيديو بـ work/، ومفيش رابط خارجي ولا .. ولا / في الأول، فمفيش بيانات
+     تقدر تسحب أصل من موقع تاني أو تقرأ ملف بره الشجرة.
+  ------------------------------------------------------------------------ */
+  var WORKS = [];
+  var WORKS_SRC = 'works.json';
+  var WORKS_CACHE = 'works-cache-v1';
+  var MOODS = { amber: 1, neon: 1, ivory: 1, paper: 1, studio: 1 };
+
+  function badWork(w, seen) {
+    if (!w || typeof w !== 'object' || Object.prototype.toString.call(w) === '[object Array]') return 'not an object';
+    if (typeof w.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(w.id)) return 'bad id';
+    if (seen[w.id]) return 'duplicate id';
+    if (typeof w.title !== 'string' || !w.title.trim() || w.title.length > 120) return 'bad title';
+    if (typeof w.tag !== 'string' || !w.tag.trim() || w.tag.length > 120) return 'bad tag';
+    if (typeof w.dur !== 'string' || !/^[0-9]{1,3}:[0-5][0-9]$/.test(w.dur)) return 'bad dur';
+    if (w.ratio !== '16/9' && w.ratio !== '9/16') return 'bad ratio';
+    if (w.cat !== 1 && w.cat !== 2 && w.cat !== 3) return 'bad cat';
+    if (w.mood && !MOODS[w.mood]) return 'bad mood';
+    if (typeof w.poster !== 'string' || !/^posters\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/.test(w.poster)) return 'bad poster path';
+    if (typeof w.video !== 'string' || !/^work\/[A-Za-z0-9._-]+\.mp4$/.test(w.video)) return 'bad video path';
+    if (w.title_en != null && typeof w.title_en !== 'string') return 'bad title_en';
+    if (w.tag_en != null && typeof w.tag_en !== 'string') return 'bad tag_en';
+    return '';
+  }
+
+  function checkWorks(list) {
+    if (Object.prototype.toString.call(list) !== '[object Array]') return { ok: false, errors: ['data is not an array'] };
+    var errors = [], seen = {}, i, e;
+    if (!list.length) errors.push('the data file has no works in it');
+    for (i = 0; i < list.length; i++) {
+      e = badWork(list[i], seen);
+      if (e) errors.push('#' + (i + 1) + ': ' + e);
+      else seen[list[i].id] = 1;
     }
-  ];
+    return { ok: !errors.length, errors: errors };
+  }
+
+  function readCache() {
+    try {
+      var raw = window.localStorage.getItem(WORKS_CACHE);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      return checkWorks(d).ok ? d : null;
+    } catch (e) { return null; }
+  }
+  function writeCache(list) {
+    try { window.localStorage.setItem(WORKS_CACHE, JSON.stringify(list)); } catch (e) {}
+  }
+
+  /* works.json بيوصل قبل الرسم: الصفحة مش بترسم كارت واحد قبل ما الملف يوصل
+     ويتحقق. لو الشبكة قصرت: محاولة تانية، وبعدها آخر نسخة سليمة قريها المتصفح
+     ده، وبعدها مفيش كروت خالص — ومفيش كارت غلط في أي حالة. */
+  function loadWorks(done) {
+    var settle = function (list, why) {
+      WORKS = list;
+      if (why && window.console) console.warn('works.json: ' + why);
+      try { document.dispatchEvent(new Event('works:ready')); } catch (e) {}
+      done();
+    };
+    var fallback = function (why) {
+      var cached = readCache();
+      if (cached) return settle(cached, why + ' — using the last copy this browser read');
+      settle([], why + ' — no works to show');
+    };
+    if (!window.fetch) return fallback('fetch is not available');
+    var attempt = 0;
+    var go = function () {
+      attempt++;
+      window.fetch(WORKS_SRC + '?t=' + Date.now(), { cache: 'no-cache', credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          var chk = checkWorks(data);
+          if (!chk.ok) throw new Error('invalid data: ' + chk.errors.slice(0, 3).join('; '));
+          writeCache(data);
+          settle(data, '');
+        })
+        .catch(function (err) {
+          if (attempt < 2) return go();
+          fallback(String((err && err.message) || err));
+        });
+    };
+    go();
+  }
 
   /* نصوص الوحدة اللي بتتولد من الجافاسكريبت.
      للنسخة الإنجليزية: بدّل القيم دي + الحقول _en في المصفوفة (شوف INTEGRATION.md). */
@@ -655,8 +585,10 @@
   }
 
   function boot() {
-    var roots = document.querySelectorAll('[data-wk]');
-    for (var i = 0; i < roots.length; i++) mount(roots[i]);
+    loadWorks(function () {
+      var roots = document.querySelectorAll('[data-wk]');
+      for (var i = 0; i < roots.length; i++) mount(roots[i]);
+    });
   }
 
   if (document.readyState === 'loading') {

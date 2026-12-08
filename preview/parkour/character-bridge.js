@@ -33,12 +33,57 @@
     return { x: Math.max(8, global.innerWidth - sz.w - 12), y: Math.max(72, global.innerHeight - 96 - sz.h) };
   }
 
-  function railTop() {
-    var r = document.querySelector('.wk-rail');
-    if (!r) return null;
-    var b = r.getBoundingClientRect();
-    if (b.width < 60 || b.bottom < 40 || b.top > global.innerHeight) return null;
-    return { y: Math.round(b.top) };
+  /* ---------- perches: a real edge that is drawn where his feet are ----------
+     A container's box is not an edge: the works rail's box runs on past its last
+     card, and standing on that stretch is standing on air. So a container edge is
+     clipped to the painted extent of its children, and if nothing of it is drawn
+     where he is, it is not a perch at all. */
+  var CARD_SEL = '.vcard, .pcard, .frame, .shot, .wcard, .wcard-frame, #heroPoster, .portrait';
+
+  function paintedSpan(el) {
+    var kids = el.children, minL = 1e9, maxR = -1e9, any = false;
+    for (var i = 0; i < kids.length; i++) {
+      var kb = kids[i].getBoundingClientRect();
+      if (kb.width < 40 || kb.height < 40) continue;
+      if (kb.bottom < 0 || kb.top > global.innerHeight) continue;
+      minL = Math.min(minL, kb.left); maxR = Math.max(maxR, kb.right); any = true;
+    }
+    return any ? { l: minL, r: maxR } : null;
+  }
+
+  function perches() {
+    var out = [], vh = global.innerHeight;
+    var els = document.querySelectorAll(CARD_SEL);
+    for (var i = 0; i < els.length; i++) {
+      var b = els[i].getBoundingClientRect();
+      if (b.width < 60 || b.height < 40) continue;
+      if (b.top < 4 || b.top > vh - 8) continue;
+      out.push({ y: b.top, x0: b.left, x1: b.right, kind: 'card' });
+    }
+    /* the rail: only the stretch its cards actually cover */
+    var rail = document.querySelector('.wk-rail');
+    if (rail) {
+      var rb = rail.getBoundingClientRect();
+      var sp = paintedSpan(rail);
+      if (sp && rb.top > 4 && rb.top < vh - 8) {
+        var x0 = Math.max(rb.left, sp.l), x1 = Math.min(rb.right, sp.r);
+        if (x1 - x0 > 80) out.push({ y: rb.top, x0: x0, x1: x1, kind: 'rail' });
+      }
+    }
+    return out;
+  }
+
+  /* the edge he stands on: the nearest one to the middle of the screen that is
+     drawn under him, otherwise the bottom of the viewport */
+  function perchFor(sz) {
+    var list = perches(), vh = global.innerHeight, mid = vh * 0.55, best = null, bestD = 1e9;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.x1 - p.x0 < sz.w + 8) continue;          /* too short to hold him */
+      var d = Math.abs(p.y - mid);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
   }
 
   function start() {
@@ -63,10 +108,23 @@
     var engine = new global.CharacterEngine({
       width: sz.w, height: sz.h,
       sprites: SPRITES,
-      surface: function () { return onPhone() ? { y: pinFor(sz).y + sz.h } : (railTop() || { y: global.innerHeight }); },
+      surface: function () {
+        if (onPhone()) return { y: pinFor(sz).y + sz.h };
+        var p = perchFor(sz);
+        return p ? { y: p.y } : { y: global.innerHeight };
+      },
       onFrame: function (f) {
         var x = f.x, y = f.y;
         if (onPhone()) { var p = pinFor(sz); x = p.x; y = p.y; }
+        else {
+          /* he stands inside the painted stretch of the edge, never past its end */
+          var pp = perchFor(sz);
+          if (pp && Math.abs(f.y + sz.h - pp.y) < 3) {
+            var lo = pp.x0 + 4, hi = pp.x1 - sz.w - 4;
+            if (hi >= lo) x = Math.max(lo, Math.min(hi, x));
+            y = pp.y - sz.h;
+          }
+        }
         wrap.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
         /* the crossfade: the state he came from fades out while the new one fades in */
         if (f.src && f.src !== last.src) {

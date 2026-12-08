@@ -60,16 +60,9 @@
       if (b.top < 4 || b.top > vh - 8) continue;
       out.push({ y: b.top, x0: b.left, x1: b.right, kind: 'card' });
     }
-    /* the rail: only the stretch its cards actually cover */
-    var rail = document.querySelector('.wk-rail');
-    if (rail) {
-      var rb = rail.getBoundingClientRect();
-      var sp = paintedSpan(rail);
-      if (sp && rb.top > 4 && rb.top < vh - 8) {
-        var x0 = Math.max(rb.left, sp.l), x1 = Math.min(rb.right, sp.r);
-        if (x1 - x0 > 80) out.push({ y: rb.top, x0: x0, x1: x1, kind: 'rail' });
-      }
-    }
+    /* the rail is a container, not a drawn thing: its box runs past its last card
+       and its top is 26px above the cards themselves, so it is not a perch. Only
+       the cards are, and their own edges are what a visitor sees under his feet. */
     return out;
   }
 

@@ -174,7 +174,9 @@
       var c = copy[i];
       var ox = Math.min(rect.r, c.r) - Math.max(rect.l, c.l);
       var oy = Math.min(rect.b, c.b) - Math.max(rect.t, c.t);
-      if (ox > 1 && oy > 1) return c;
+      /* a 4px clearance, not a zero-touch test: a sliver of overlap still reads
+         as a body on a word */
+      if (ox > -4 && oy > -4) return c;
     }
     return null;
   }

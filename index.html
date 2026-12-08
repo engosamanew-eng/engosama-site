@@ -246,7 +246,7 @@
     filter:drop-shadow(0 0 1px rgba(236,240,248,.55)) drop-shadow(0 0 2px rgba(236,240,248,.22)) drop-shadow(0 6px 14px rgba(0,0,0,.45));
     opacity:0;transition:opacity .3s var(--ease-soft)}
   #climber.on{opacity:1}
-  #climberSay{position:fixed;z-index:62;width:max-content;max-width:172px;padding:7px 10px;border-radius:12px;
+  #climberSay{position:fixed;z-index:62;width:max-content;max-width:190px;padding:8px 14px;border-radius:12px;
     background:rgba(14,14,19,.94);border:1px solid rgba(200,255,61,.42);color:#F2F2F7;
     font-size:11.5px;line-height:1.55;font-weight:600;box-shadow:0 16px 34px -20px #000;
     opacity:0;visibility:hidden;transition:opacity .22s var(--ease-soft);pointer-events:none;
@@ -1784,12 +1784,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      the Arabic sentence. The keys we set and the sentences this file builds drifted
      apart in punctuation, so an exact miss falls back to a normalised match instead
      of leaving the line in Arabic on the English page. */
+  function isEN(){
+    return document.documentElement.lang === 'en' ||
+           !!(window.localStorage && localStorage.getItem('osama-site-lang') === 'en');
+  }
+  /* the line a person reads on the English page: the English twin, never the
+     Arabic one. While a clip plays the clip is his Arabic voice, so the English
+     line has to be on screen next to it or the page is silent in the wrong way. */
+  function lineFor(ar, en){ return isEN() ? (en || enFor(ar)) : ar; }
   function enFor(ar){
     var D = window.SITE_EN;
     if (!D) return ar;
-    var en = document.documentElement.lang === 'en' ||
-             (window.localStorage && localStorage.getItem('osama-site-lang') === 'en');
-    if (!en) return ar;
+    if (!isEN()) return ar;
     if (D[ar]) return D[ar];
     var norm = function(x){
       return String(x).replace(/[\u200e\u200f]/g, '')
@@ -1800,11 +1806,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return ar;
   }
   window.__enFor = enFor;
-  function sayNote(t){
-    var line = enFor(t || CAP_DEFAULT);
-    if (note) note.textContent = line;
-    if (talkCap) talkCap.textContent = line;
+  function sayLine(s){
+    if (note) note.textContent = s;
+    if (talkCap) talkCap.textContent = s;
   }
+  function sayNote(t){ sayLine(enFor(t || CAP_DEFAULT)); }
 
   var WA = 'https://wa.me/201025584543?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%B4%D8%BA%D9%84';
   var WA_LABEL = 'كلّمه على واتساب';
@@ -2205,6 +2211,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   function speak(text, enText){
     var curl = clipUrl(text);
+    /* a clip is his recorded Arabic voice: on the English page the sentence for
+       that clip goes on screen with it, in the caption under the portrait */
+    if (curl && isEN()) sayLine(enText || enFor(text));
     if (curl) return playClip(curl);
     /* not one of the twenty-two: the text bubble appears and no audio plays. The
        previous line stops too, so an old clip never talks over a new bubble */
@@ -2297,8 +2306,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function reply(q){
     var hit = answer(q);
     var text = hit ? hit.a : FALLBACK;
+    var shown = lineFor(text, hit ? EN[hit.id] : EN_FALLBACK_EN);
     var b = bubble('a', '');
-    typeInto(b, text, function(){
+    typeInto(b, shown, function(){
       if (hit && (hit.id === 'contact' || hit.id === 'price' || hit.id === 'start' ||
                   hit.id === 'available' || hit.id === 'time' || !hit)) {
         var a = document.createElement('a');
@@ -2307,7 +2317,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         b.appendChild(document.createElement('br'));
         b.appendChild(a);
       }
-      speak(text, hit ? EN[hit.id] : EN_FALLBACK_EN);
+      speak(text, shown);
     });
   }
 
@@ -2320,12 +2330,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   /* used when the device will not speak: the same words open in the panel */
-  window.__openAsstWith = function(text){
+  window.__openAsstWith = function(text, enText){
     try {
       window.__skipGreet = true;   /* the panel opens with this text, not the stock line */
       toggle(true);
       window.__skipGreet = false;
-      bubble('a', text);
+      bubble('a', lineFor(text, enText));
     } catch (e) { window.__skipGreet = false; }
   };
 
@@ -2339,7 +2349,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (opened) {
       if (!log.children.length && !window.__skipGreet) {
         var b = bubble('a', '');
-        typeInto(b, 'أهلاً! أنا أسامة — اسألني عن شغلي أو خدماتي أو إزاي نبدأ مشروع مع بعض.', function(){});
+        typeInto(b, lineFor('أهلاً! أنا أسامة — اسألني عن شغلي أو خدماتي أو إزاي نبدأ مشروع مع بعض.',
+          'Hello! I am Osama. Ask me about my work, my services, or how we start a project together.'), function(){});
       }
       setTimeout(function(){ input.focus(); }, 260);
     } else {
@@ -2413,7 +2424,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var loading = !!(clipCur && !clipCur.paused && clipCur.readyState < 2 && !clipErrAt);
       var spoken = !!(ss && (ss.speaking || ss.pending));
       if (playing || spoken || loading) return;
-      if (window.__openAsstWith) window.__openAsstWith(INTRO);
+      if (window.__openAsstWith) window.__openAsstWith(INTRO, INTRO_EN);
       /* and the device-fault sentence is never shown from here at all: a clip that
          failed to load, even twice, says nothing and plays late, because telling
          him his phone is broken when the file was slow is the worst line on the

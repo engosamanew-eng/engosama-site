@@ -246,7 +246,7 @@
     filter:drop-shadow(0 0 1px rgba(236,240,248,.55)) drop-shadow(0 0 2px rgba(236,240,248,.22)) drop-shadow(0 6px 14px rgba(0,0,0,.45));
     opacity:0;transition:opacity .3s var(--ease-soft)}
   #climber.on{opacity:1}
-  #climberSay{position:fixed;z-index:62;width:max-content;max-width:190px;padding:8px 14px;border-radius:12px;
+  #climberSay{position:fixed;z-index:62;width:max-content;max-width:172px;padding:7px 10px;border-radius:12px;
     background:rgba(14,14,19,.94);border:1px solid rgba(200,255,61,.42);color:#F2F2F7;
     font-size:11.5px;line-height:1.55;font-weight:600;box-shadow:0 16px 34px -20px #000;
     opacity:0;visibility:hidden;transition:opacity .22s var(--ease-soft);pointer-events:none;
@@ -339,20 +339,11 @@
   .modal.on .mhint{animation:capIn .32s cubic-bezier(.16,1,.3,1) .16s both}
 
   /* page reveals: only switched on by JS, so nothing hides if JS fails */
-  .reveal>*{opacity:0;transform:translateY(40px);filter:blur(8px);
-    transition:opacity 1s cubic-bezier(.22,1,.36,1),transform 1s cubic-bezier(.22,1,.36,1),filter 1s cubic-bezier(.22,1,.36,1)}
-  .reveal .w{display:inline-block;opacity:0;transform:translateY(.42em);filter:blur(7px);
-    transition:opacity .95s cubic-bezier(.22,1,.36,1),transform .95s cubic-bezier(.22,1,.36,1),filter .95s cubic-bezier(.22,1,.36,1);
-    transition-delay:calc(var(--i,0) * 60ms)}
-  .reveal.in .w{opacity:1;transform:none;filter:none}
-  /* motion blur: what travels smears with speed and is sharp the moment it
-     stops. Nothing fixed is in this selector - the header, the dock, the
-     assistant and the character stay crisp. */
-  .mb{filter:blur(var(--mb,0px))}
-  .reveal.in>*{opacity:1;transform:none;filter:none}
+  .reveal>*{opacity:0;transform:translateY(24px);
+    transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1)}
+  .reveal.in>*{opacity:1;transform:translateY(0)}
   @media (prefers-reduced-motion:reduce){
-    .reveal>*,.reveal .w{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
-    .mb{filter:none!important}
+    .reveal>*{opacity:1!important;transform:none!important;transition:none!important}
     .modal.on .mbox,.modal.on .mcap,.modal.on .mhint{animation:none!important}
   }
 
@@ -600,12 +591,12 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
 @keyframes riseIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes justFade{from{opacity:0}to{opacity:1}}
 .hero h1 .l1,.hero h1 .l2{display:block}
-
-
-
-
-
-
+.hero .eyebrow{animation:riseIn .9s cubic-bezier(.22,1,.36,1) .08s both}
+.hero h1 .l1{animation:riseIn 1s cubic-bezier(.22,1,.36,1) .14s both}
+.hero h1 .l2{animation:riseIn 1s cubic-bezier(.22,1,.36,1) .34s both}
+.hero .sub{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .56s both}
+.hero .cta{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .68s both}
+.hero .chips{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .78s both}
 .hero .stage{animation:justFade 1.35s cubic-bezier(.22,1,.36,1) .1s both}
 .hero .wrap>div:first-child{will-change:opacity,transform}
 
@@ -1623,41 +1614,13 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     });
   });
 
-  /* ---------- the gradual reveal ---------- */
-  /* A block arrives when it is properly in view, not the instant it touches the
-     edge, and it arrives on its own: 40px down, 8px out of focus, one second on
-     a soft ease. Its children follow 60ms apart, and the words inside a heading
-     follow 60ms apart again, so a heading assembles instead of appearing. This
-     replaces the one-shot riseIn, which fired every child at once on load. */
+  // section reveals: 24px rise, 60ms stagger, triggered at 15% visibility
+  var sections = document.querySelectorAll('.work, .serv, .about, footer');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var blocks = document.querySelectorAll('.hero, .work, .serv, .about, footer');
-
-  function splitWords(el){
-    if (el.getAttribute('data-ws')) return;
-    var n = 0, nodes = [].slice.call(el.childNodes);
-    for (var i = 0; i < nodes.length; i++) {
-      var nd = nodes[i];
-      if (nd.nodeType !== 3) continue;                 /* leave the markup alone */
-      var parts = nd.nodeValue.split(/(\s+)/), out = document.createDocumentFragment();
-      for (var k = 0; k < parts.length; k++) {
-        var w = parts[k];
-        if (!w.trim()) { out.appendChild(document.createTextNode(w)); continue; }
-        var sp = document.createElement('span');
-        sp.className = 'w'; sp.style.setProperty('--i', n++);
-        sp.textContent = w;
-        out.appendChild(sp);
-      }
-      el.replaceChild(out, nd);
-    }
-    el.setAttribute('data-ws', '1');
-  }
-  window.__splitWords = splitWords;
-
   if (!reduce && 'IntersectionObserver' in window) {
-    [].forEach.call(blocks, function(sec){
+    sections.forEach(function(sec){
       sec.classList.add('reveal');
-      [].forEach.call(sec.querySelectorAll('h1, h2, h3'), splitWords);
-      [].forEach.call(sec.children, function(ch, i){
+      Array.prototype.forEach.call(sec.children, function(ch, i){
         ch.style.transitionDelay = (i * 60) + 'ms';
       });
     });
@@ -1665,72 +1628,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       entries.forEach(function(e){
         if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
       });
-    }, {threshold: .18, rootMargin: '0px 0px -10% 0px'});
-    [].forEach.call(blocks, function(sec){ io.observe(sec); });
-    /* safety: never leave a block hidden */
-    /* a block that is already on screen is never left hidden, even if the
-       observer never fires. Blocks further down keep their entrance for when
-       they arrive: a blanket timeout would hand every block its reveal after
-       a few seconds and nobody would ever see one. */
-    var pending = [].slice.call(blocks);
-    setInterval(function(){
-      for (var i = pending.length - 1; i >= 0; i--) {
-        var r = pending[i].getBoundingClientRect();
-        if (r.top < innerHeight * 0.95 && r.bottom > 0) {
-          pending[i].classList.add('in'); io.unobserve(pending[i]); pending.splice(i, 1);
-        }
-      }
-    }, 800);
-    /* the language switch rewrites the headings, which drops the word spans:
-       split them again so the stagger survives a language change */
-    var langBtn = document.getElementById('langBtn');
-    if (langBtn) langBtn.addEventListener('click', function(){
-      setTimeout(function(){
-        [].forEach.call(document.querySelectorAll('.reveal h1, .reveal h2, .reveal h3'), function(h){
-          h.removeAttribute('data-ws'); splitWords(h);
-        });
-      }, 320);
-    });
+    }, {threshold: 0, rootMargin: '0px 0px -12% 0px'});
+    sections.forEach(function(sec){ io.observe(sec); });
+    // safety: never leave a section hidden
+    setTimeout(function(){ sections.forEach(function(sec){ sec.classList.add('in'); }); }, 4000);
   }
-
-  /* ---------- motion blur ---------- */
-  /* Speed is read from the scroll itself: the faster the page moves the more it
-     smears, and it is exactly sharp again the moment the scroll stops. Only the
-     travelling blocks carry .mb, so the header, the dock, the assistant and the
-     character are never blurred. */
-  if (!reduce) {
-    [].forEach.call(blocks, function(el){ el.classList.add('mb'); });   /* all on until the first tick trims to what is on screen */
-    var PEAK = window.innerWidth < 700 ? 7 : 10;     /* px of blur at full speed */
-    var PER = 0.9;                                    /* blur px per scrolled px per frame */
-    var root = document.documentElement;
-    var lastY = window.pageYOffset, mb = 0, mbOn = false, frame = 0;
-    window.__mb = 0; window.__mbPeak = PEAK;
-    function mbTick(){
-      var y = window.pageYOffset, v = Math.abs(y - lastY);
-      lastY = y;
-      /* only the blocks on screen carry the filter: blurring five off-screen
-         sections costs frames and buys nothing */
-      if ((frame++ % 6) === 0 && mb > 0.2) {
-        var vh = window.innerHeight;
-        for (var i = 0; i < blocks.length; i++) {
-          var r = blocks[i].getBoundingClientRect();
-          var on = r.bottom > -80 && r.top < vh + 80;
-          if (on && !blocks[i].classList.contains('mb')) blocks[i].classList.add('mb');
-          else if (!on && blocks[i].classList.contains('mb')) blocks[i].classList.remove('mb');
-        }
-      }
-      var target = Math.min(PEAK, v * PER);
-      mb += (target - mb) * (target > mb ? .5 : .62);  /* smear fast, clear faster */
-      if (mb < 0.12) mb = 0;
-      var q = mb === 0 ? 0 : Math.round(mb * 4) / 4;
-      if (q === 0) { if (mbOn) { root.style.setProperty('--mb', '0px'); mbOn = false; } }
-      else { root.style.setProperty('--mb', q + 'px'); mbOn = true; }
-      window.__mb = q;
-      requestAnimationFrame(mbTick);
-    }
-    requestAnimationFrame(mbTick);
-  }
-
 })();
 </script>
 
@@ -1784,18 +1686,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      the Arabic sentence. The keys we set and the sentences this file builds drifted
      apart in punctuation, so an exact miss falls back to a normalised match instead
      of leaving the line in Arabic on the English page. */
-  function isEN(){
-    return document.documentElement.lang === 'en' ||
-           !!(window.localStorage && localStorage.getItem('osama-site-lang') === 'en');
-  }
-  /* the line a person reads on the English page: the English twin, never the
-     Arabic one. While a clip plays the clip is his Arabic voice, so the English
-     line has to be on screen next to it or the page is silent in the wrong way. */
-  function lineFor(ar, en){ return isEN() ? (en || enFor(ar)) : ar; }
   function enFor(ar){
     var D = window.SITE_EN;
     if (!D) return ar;
-    if (!isEN()) return ar;
+    var en = document.documentElement.lang === 'en' ||
+             (window.localStorage && localStorage.getItem('osama-site-lang') === 'en');
+    if (!en) return ar;
     if (D[ar]) return D[ar];
     var norm = function(x){
       return String(x).replace(/[\u200e\u200f]/g, '')
@@ -1806,11 +1702,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return ar;
   }
   window.__enFor = enFor;
-  function sayLine(s){
-    if (note) note.textContent = s;
-    if (talkCap) talkCap.textContent = s;
+  function sayNote(t){
+    var line = enFor(t || CAP_DEFAULT);
+    if (note) note.textContent = line;
+    if (talkCap) talkCap.textContent = line;
   }
-  function sayNote(t){ sayLine(enFor(t || CAP_DEFAULT)); }
 
   var WA = 'https://wa.me/201025584543?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%B4%D8%BA%D9%84';
   var WA_LABEL = 'كلّمه على واتساب';
@@ -2211,9 +2107,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   function speak(text, enText){
     var curl = clipUrl(text);
-    /* a clip is his recorded Arabic voice: on the English page the sentence for
-       that clip goes on screen with it, in the caption under the portrait */
-    if (curl && isEN()) sayLine(enText || enFor(text));
     if (curl) return playClip(curl);
     /* not one of the twenty-two: the text bubble appears and no audio plays. The
        previous line stops too, so an old clip never talks over a new bubble */
@@ -2306,9 +2199,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function reply(q){
     var hit = answer(q);
     var text = hit ? hit.a : FALLBACK;
-    var shown = lineFor(text, hit ? EN[hit.id] : EN_FALLBACK_EN);
     var b = bubble('a', '');
-    typeInto(b, shown, function(){
+    typeInto(b, text, function(){
       if (hit && (hit.id === 'contact' || hit.id === 'price' || hit.id === 'start' ||
                   hit.id === 'available' || hit.id === 'time' || !hit)) {
         var a = document.createElement('a');
@@ -2317,7 +2209,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         b.appendChild(document.createElement('br'));
         b.appendChild(a);
       }
-      speak(text, shown);
+      speak(text, hit ? EN[hit.id] : EN_FALLBACK_EN);
     });
   }
 
@@ -2330,12 +2222,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   /* used when the device will not speak: the same words open in the panel */
-  window.__openAsstWith = function(text, enText){
+  window.__openAsstWith = function(text){
     try {
       window.__skipGreet = true;   /* the panel opens with this text, not the stock line */
       toggle(true);
       window.__skipGreet = false;
-      bubble('a', lineFor(text, enText));
+      bubble('a', text);
     } catch (e) { window.__skipGreet = false; }
   };
 
@@ -2349,8 +2241,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (opened) {
       if (!log.children.length && !window.__skipGreet) {
         var b = bubble('a', '');
-        typeInto(b, lineFor('أهلاً! أنا أسامة — اسألني عن شغلي أو خدماتي أو إزاي نبدأ مشروع مع بعض.',
-          'Hello! I am Osama. Ask me about my work, my services, or how we start a project together.'), function(){});
+        typeInto(b, 'أهلاً! أنا أسامة — اسألني عن شغلي أو خدماتي أو إزاي نبدأ مشروع مع بعض.', function(){});
       }
       setTimeout(function(){ input.focus(); }, 260);
     } else {
@@ -2424,7 +2315,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var loading = !!(clipCur && !clipCur.paused && clipCur.readyState < 2 && !clipErrAt);
       var spoken = !!(ss && (ss.speaking || ss.pending));
       if (playing || spoken || loading) return;
-      if (window.__openAsstWith) window.__openAsstWith(INTRO, INTRO_EN);
+      if (window.__openAsstWith) window.__openAsstWith(INTRO);
       /* and the device-fault sentence is never shown from here at all: a clip that
          failed to load, even twice, says nothing and plays late, because telling
          him his phone is broken when the file was slow is the worst line on the

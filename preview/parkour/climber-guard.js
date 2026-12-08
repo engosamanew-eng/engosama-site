@@ -166,6 +166,14 @@
       if (x + w * sc < from - 2 || x > to + 2) continue;
       return true;
     }
+    /* the hero's perches are controls and cards, not section edges: any edge the
+       guard itself treats as a perch counts, or he would vanish on arrival */
+    var sy = window.pageYOffset;
+    for (i = 0; i < perches.length; i++) {
+      var pp = perches[i];
+      if (!pp || typeof pp.top !== 'number') continue;
+      if (Math.abs(feet - (pp.top - sy)) <= tol) return true;
+    }
     return false;
   }
 

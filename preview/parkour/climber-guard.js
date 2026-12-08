@@ -229,7 +229,7 @@
   var W = 92, H = 172, TOPMIN = 72, BOTMAX = 86;
   var fitScale = 1;   /* how much he shrinks to fit the perch he is on */
   /* the unit gate: pose, strand and bubble are one thing, on or off together */
-  var stageOn = false;
+  var stageOn = false, stageMissAt = 0;
   /* the last edge he actually stood on: the idle poses keep him there instead of
      drifting to the margin when a pose change finds no clear spot */
   var lastPerch = null;
@@ -877,9 +877,18 @@
     /* the box he is drawn in is scaled about his feet, so the top that has to
        clear the header is the scaled one, not the raw box top */
     var gateTop = gateY + bh * (1 - (fitScale || 1));
-    stageOn = drawOp > 0 && gateTop >= bandTop - 1 && gateY + bh <= bandBot + 1
+    /* hysteresis, not a threshold: once he is on stage a single false frame does not
+       take him off. A visitor reads a one-frame gap as a blink, and the line and the
+       web are switched by this same gate, so a blink costs all three. He leaves the
+       stage only when the miss holds. */
+    var stageNow = drawOp > 0 && gateTop >= bandTop - 1 && gateY + bh <= bandBot + 1
               && gateX + bw > 0 && gateX < window.innerWidth
               && (!!pin || onRealEdge(gateX, gateY, bw, bh, fitScale || 1));
+    if (stageNow) { stageOn = true; stageMissAt = 0; }
+    else if (stageOn) {
+      if (!stageMissAt) stageMissAt = nowMs();
+      if (nowMs() - stageMissAt > 450) { stageOn = false; stageMissAt = 0; }
+    }
     if (!stageOn) {
       drawOp = 0;
       /* the portrait speaks on a phone: the bubble stays even though he is not drawn */

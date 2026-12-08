@@ -3487,8 +3487,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var into = Math.max(10, Math.round(hr.height * 0.45));
         /* land on the end of the heading nearest his hand, so the line comes in
            from his side and does not cross the kicker that sits above the heading */
-        var reach = Math.min(60, Math.round(hr.width * 0.35));
-        htx = (hhx >= hr.left + hr.width / 2) ? hr.right - reach : hr.left + reach;
+        /* aim at the left third of the heading. The kicker sits at the start of the
+           label block on the right in Arabic, so a thread that dives to the far end
+           of the heading clears the word without widening the mask. */
+        htx = hr.left + hr.width * 0.33;
         hty = (hhy <= hr.top) ? hr.top + into : hr.bottom - into;
         if (holeEl) {
           holeEl.setAttribute('x', hr.left); holeEl.setAttribute('y', hr.top);

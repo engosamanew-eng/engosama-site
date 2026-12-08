@@ -190,8 +190,10 @@
     this.gaze.y += (ty - this.gaze.y) * this.cfg.mouseSpring * dt;
     /* he turns to what he is looking at: with flat frames the gaze can only show as
        the artwork mirroring, so the face follows the gaze, not only the velocity */
-    if (this.mouse.x > -999 && this.state !== 'SLEEP' && Math.abs(this.gaze.x) > 0.12) {
-      this.face = this.gaze.x > 0 ? 1 : -1;
+    if (this.mouse.x > -999 && this.state !== 'SLEEP') {
+      var dg = this.mouse.x - hx;
+      /* a dead zone of 20px, so a cursor on his own centre line does not flip him */
+      if (Math.abs(dg) > 20) this.face = dg > 0 ? 1 : -1;
     }
   };
 

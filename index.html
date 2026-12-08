@@ -3147,7 +3147,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
                   visX: wd > 0 ? Math.round(100 * Math.max(0, ov) / wd) / 100 : 0, best: cands.slice(0, 2) });
     }
     return { vw: vw, vh: vh, scrollY: y, pose: cur, box: [bw, bh], line: Math.round(vh * 0.42),
-             actIdx: actIdx, attached: attached, pos: [posX, posY], want: [wantX, wantY], perchCount: rows.length, perches: rows };
+             actIdx: actIdx, attached: attached, pos: [posX, posY], want: [wantX, wantY], perchCount: rows.length, perches: rows,
+             /* the hop's own preconditions, so a hop that does not fire can be read instead of guessed */
+             hop: { rx: rx, idleHome: idleHome, travel: !!travel, sayShown: !!sayShown,
+                    stillMs: Math.round(nowMs() - lastScrollAt), narrow: window.innerWidth < 720 } };
   };
 
   /* ---------- where he is ---------- */

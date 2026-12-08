@@ -2900,6 +2900,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     /* a surface is anything with something under his body: a wide card edge, a
        section rule, the works rail, or any width above 900 where the cards are
        wide enough. The bug was him lying over empty space, not on a card. */
+    /* the lying frame is wide and flat and reaches past the spot that cleared
+       the copy: where it would lie across a word he sits instead */
+    var lb = poseBox(P.sleep);
+    if (hitsText(posX, posY, lb[0], lb[1])) return false;
     if (window.innerWidth >= 900) return true;
     return onSectionLedge() || onCardLedge() || onRailLedge();
   }
@@ -3363,6 +3367,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
     tx = clamp(tx, 2, window.innerWidth - bw - 2);
     ty = clamp(ty, TOPMIN, vh - BOTMAX);
+    /* no word and no control is ever under him: slide along the ledge to the
+       nearest clear spot, and where the ledge has none the margin wins */
+    if (!travel && hitsText(tx, ty, bw, bh)) {
+      var cs2 = clearSpot(tx, ty, bw, bh);
+      if (cs2) { tx = cs2[0]; ty = cs2[1]; }
+    }
 
     wantX = tx; wantY = ty; wantAtt = isAttached; wantIdx = ai;
     if (!travel) {
@@ -3534,9 +3544,16 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var hx1 = t.x + W * GRIP.x, hy1 = t.y + H * GRIP.y;          /* the fist that lands */
     var dx = hx1 - hx0, dy = hy1 - hy0;
     var dd = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    /* the thread he rides is his path, so the path itself is bent until it clears
+       every word on the way: same curve for the drawn strand and for his body */
+    var bow0 = dx === 0 ? 0 : -Math.sign(dx) * Math.min(0.06, 26 / Math.max(dd, 120));
+    var bow = bow0, bows = [bow0, 0, 0.1, -0.1, 0.18, -0.18, 0.26, -0.26];
+    for (var bi = 0; bi < bows.length; bi++) {
+      if (!strandCrossesText(hx0, hy0, hx1, hy1, bows[bi])) { bow = bows[bi]; break; }
+    }
     travel = { idx: ti, mode: mode, x0: posX, y0: posY, x1: t.x, y1: t.y,
                hx0: hx0, hy0: hy0, hx1: hx1, hy1: hy1,
-               bow: dx === 0 ? 0 : -Math.sign(dx) * Math.min(0.06, 26 / Math.max(dd, 120)),
+               bow: bow,
                edgeY: t.edgeY, t0: nowMs() };
     holdUntil = 0;
     pose('swing');
@@ -3601,6 +3618,15 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var fx = posX + PB3[0] * 0.5, fy = posY + PB3[1] * 0.97;
       var tx0 = cl2 + cw * 0.5, ty0 = edgeY + Math.min(20, chh * 0.04);
       var wasOn = strands[0].on;
+      if (strandCrossesText(fx, fy, tx0, ty0, 0.02)) {
+        /* no honest anchor for it: a web that is not there beats a web through his words */
+        showStrand(strands[0], false);
+        showStrand(strands[1], false);
+        showStrand(strands[2], false);
+        if (patchG) patchG.setAttribute('opacity', '0');
+        strandBox = null;
+        return;
+      }
       strandPath(strands[0], fx, fy, tx0, ty0, 0.02);
       if (!wasOn) burstAt(strands[0], tx0, ty0, now, 10);
       showStrand(strands[0], true);
@@ -3649,13 +3675,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var hp = (P[cur].ref === 'grip') ? handPt()
            : [posX + PB2[0] * 0.93, posY + PB2[1] * 0.25];
     var pts = [[0.18, 0.34], [0.55, 0.22], [0.84, 0.5]];
+    var drawn = 0;
     for (var i = 0; i < 3; i++) {
       var s = strands[i];
       var tx = cl2 + cw * pts[i][0], ty = edgeY + chh * pts[i][1];
+      /* a thread that cuts across the headline is not a web, it is a mistake:
+         any strand whose path crosses a word is not drawn at all */
+      if (strandCrossesText(hp[0], hp[1], tx, ty, 0.05)) { showStrand(s, false); continue; }
       strandPath(s, hp[0], hp[1], tx, ty, 0.05);
       burstAt(s, tx, ty, now, 12);
       showStrand(s, true);
+      drawn++;
     }
+    if (!drawn) { if (patchG) patchG.setAttribute('opacity', '0'); strandBox = null; return; }
     if (patchG) {
       patchG.setAttribute('transform', 'translate(' + ((cl2 + cr) / 2).toFixed(1) + ',' +
         (edgeY + chh * 0.45).toFixed(1) + ') scale(' + (cw / 2).toFixed(1) + ',' + (chh * 0.55).toFixed(1) + ')');
@@ -3694,6 +3726,63 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var w = Math.min(ax + aw, bx + bw2) - Math.max(ax, bx);
     var h = Math.min(ay + ah, by + bh2) - Math.max(ay, by);
     return (w > 0 && h > 0) ? w * h : 0;
+  }
+
+  /* every word and every control on screen. Nothing he stands on, lies on or
+     throws a thread across may cover one. */
+  var tbCache = [], tbAt = -1e9;
+  function textBoxes() {
+    var now = nowMs();
+    if (now - tbAt < 400 && tbCache.length) return tbCache;
+    tbAt = now;
+    tbCache = [];
+    var ns = document.querySelectorAll('h1,h2,h3,h4,p,.eyebrow,.btn,.cta a,.fcta,.chip,bdi');
+    for (var i = 0; i < ns.length; i++) {
+      var b = ns[i].getBoundingClientRect();
+      if (b.width < 14 || b.height < 8 || b.bottom < 0 || b.top > window.innerHeight) continue;
+      tbCache.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
+    }
+    return tbCache;
+  }
+  function hitsText(x, y, w, h) {
+    var tb = textBoxes();
+    for (var i = 0; i < tb.length; i++) {
+      var t = tb[i];
+      if (Math.min(x + w, t.r) - Math.max(x, t.l) > 2 && Math.min(y + h, t.b) - Math.max(y, t.t) > 2) return true;
+    }
+    return false;
+  }
+  /* sampled along the curve itself: a control-point box is too crude to route with */
+  function strandCrossesText(x0, y0, x1, y1, bow) {
+    var mx = (x0 + x1) / 2 + (y1 - y0) * (bow || 0), my = (y0 + y1) / 2 - (x1 - x0) * (bow || 0);
+    var tb = textBoxes();
+    for (var k = 0; k <= 24; k++) {
+      var u = k / 24, m = 1 - u;
+      var x = m * m * x0 + 2 * m * u * mx + u * u * x1;
+      var y = m * m * y0 + 2 * m * u * my + u * u * y1;
+      for (var i = 0; i < tb.length; i++) {
+        var q = tb[i];
+        if (x > q.l - 1 && x < q.r + 1 && y > q.t - 1 && y < q.b + 1) return true;
+      }
+    }
+    return false;
+  }
+  /* the nearest spot on this ledge where his whole box clears every word:
+     beside a text block if the ledge has room, otherwise just above or below it */
+  function clearSpot(x, y, w, h) {
+    var tb = textBoxes(), cands = [];
+    for (var i = 0; i < tb.length; i++) {
+      cands.push([tb[i].l - w - 6, y], [tb[i].r + 6, y], [x, tb[i].t - h - 6], [x, tb[i].b + 6]);
+    }
+    var best = null, bestD = 1e9;
+    for (var c = 0; c < cands.length; c++) {
+      var cx = clamp(Math.round(cands[c][0]), 2, window.innerWidth - w - 2);
+      var cy = clamp(Math.round(cands[c][1]), TOPMIN, window.innerHeight - BOTMAX);
+      if (hitsText(cx, cy, w, h)) continue;
+      var d = Math.abs(cx - x) + Math.abs(cy - y) * 1.4;
+      if (d < bestD) { bestD = d; best = [cx, cy]; }
+    }
+    return best;
   }
 
   var obstacles = [], topSafe = 62;

@@ -779,6 +779,23 @@ header.is-hidden{transform:none}
    own layer. This overrides the guard's inline value because a stylesheet
    !important beats a non-important inline declaration. */
 #climberHit{opacity:1!important}
+
+/* Defect 7 (phone): on a phone there is no legal perch, so he does not perch.
+   One fixed spot at the bottom right for the whole page, one size, clear of the
+   mic and send row, and his line sits above his head. The guard moves him by
+   transform on the hit button, so the pin has to win on that property too;
+   everything else about the page is untouched and this only applies under 600px. */
+@media (max-width:600px){
+  #climberHit{position:fixed!important;left:auto!important;right:10px!important;
+    top:auto!important;bottom:96px!important;transform:none!important;
+    width:92px!important;height:172px!important;margin:0!important}
+  #climber{position:static!important;left:auto!important;top:auto!important;
+    transform:none!important;width:92px!important;height:172px!important;margin:0!important}
+  #climberSay{position:fixed!important;left:auto!important;right:10px!important;
+    top:auto!important;bottom:274px!important;transform:none!important;
+    max-width:calc(100vw - 20px)!important}
+  #climberLedge{display:none!important}
+}
 </style></head>
 <body>
 <div class="grain"></div>

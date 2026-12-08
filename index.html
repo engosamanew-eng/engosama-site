@@ -2849,6 +2849,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   /* the region his body actually fills above the edge he would stand on: from the
      top of the drawn silhouette down to the ledge. This, not the canvas box, is
      what has to be empty for a perch to qualify */
+  function poseDangle(p, bh) {
+    var u = poseSolid(p), ch = p.ch || CANVAS, c = p.c;
+    if (c && c.length) c = c[0];
+    if (!u) return 0;
+    return Math.max(0, (u[3] * ch - c) * (bh / ch));
+  }
   function solidBox(p, bw, bh, edgeY, tx) {
     var u = poseSolid(p), ch = p.ch || CANVAS, cw = p.cw || CANVASW;
     var c = p.c;
@@ -3317,7 +3323,16 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       selfR = { l: nb.left + window.pageXOffset, t: nb.top + window.pageYOffset,
                 r: nb.right + window.pageXOffset, b: nb.bottom + window.pageYOffset };
     }
-    var baseY = clamp(edgeY - poseOff(pp, 0), TOPMIN, vh - BOTMAX);
+    /* on an image card the thing below the line is the card's own artwork, and his
+       legs hang into it. The top of every gallery card is ornament, not type, but
+       the dangle is capped at 15% of the card so it can never reach a text line at
+       any width: if the pose hangs deeper than that, he is raised by the excess. */
+    var excess = 0;
+    if (p.node && p.node.querySelector && p.node.querySelector('img')) {
+      var cap = 0.15 * (p.bottom - p.top), dng = poseDangle(pp, bh);
+      if (dng > cap) excess = dng - cap;
+    }
+    var baseY = clamp(edgeY - poseOff(pp, 0) - excess, TOPMIN, vh - BOTMAX);
     /* an edge with no room above it cannot hold him: standing on the top of the
        hero puts his whole body off the screen and reads as hanging over the
        heading below, which is exactly the placement this rule exists to stop */
@@ -3497,7 +3512,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var pq = perches[ep], est = pq.top - y;
         if (est < 8 || est > vh - 8) continue;
         if (visX(pq) < 0.6) continue;
-        var et = resolveTarget(ep, curPose);
+        /* resolved with the pose he lands in, so startTravel can always take him
+           there as a movement instead of the resolver sliding him across */
+        var et = resolveTarget(ep, P.land);
         if (!et) continue;
         var ed = Math.abs(est - line);
         if (ed < edgeD) { edgeD = ed; edgePick = ep; edgeT = et; }

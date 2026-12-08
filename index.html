@@ -2711,7 +2711,13 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
   /* lying is only honest where a surface is under him: on a wide card or a section
      rule yes, in the margin over a rail no */
-  function lieOK() { return window.innerWidth >= 900 ? true : onSectionLedge(); }
+  function lieOK() {
+    /* a surface is anything with something under his body: a wide card edge, a
+       section rule, or any width above 900 where the cards are wide enough. The
+       bug was him lying over empty space, not him lying on a card. */
+    if (window.innerWidth >= 900) return true;
+    return onSectionLedge() || onCardLedge();
+  }
 
   function kindOf(p) {
     var n = p.node;

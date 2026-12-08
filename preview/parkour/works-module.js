@@ -343,6 +343,7 @@
        The rail needs (clientWidth - cardWidth) / 2 of empty space at each end.
        Flat mode already centres every card from its own padding, so it is
        left exactly as it was. */
+    var PAD_MODE = 'both';
     function padEnds() {
       if (rail.getAttribute('data-wk-layout') !== 'arc' || !cards.length) {
         rail.style.paddingInlineStart = '';
@@ -352,7 +353,10 @@
       var cw = rail.clientWidth || 0, w = cards[0].offsetWidth || 0;
       if (!cw || !w) return;
       var want = Math.max(0, (cw - w) / 2);
-      rail.style.paddingInlineStart = want.toFixed(1) + 'px';
+      /* PAD_MODE: 'end' pads only the far end, so the reel is full at rest and
+         the last card can still centre; 'both' centres every card. */
+      var mode = new URLSearchParams(location.search).get('pad') || PAD_MODE;
+      rail.style.paddingInlineStart = (mode === 'end' ? 0 : want).toFixed(1) + 'px';
       rail.style.paddingInlineEnd = want.toFixed(1) + 'px';
     }
     function applyLayout() {

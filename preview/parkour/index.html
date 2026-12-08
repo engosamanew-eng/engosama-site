@@ -756,7 +756,17 @@ body[data-weather="cold"] .g2{opacity:.8}
 <link rel="stylesheet" href="works-module.css">
 <link rel="stylesheet" href="i18n/lang.css">
 <script>try{if(localStorage.getItem('osama-site-lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script>
-</head>
+<style id="preview-overrides">/* PREVIEW-ONLY overrides, injected by the publish, never part of the root page.
+   Each block is a defect fix that still has to land in index.html itself; it
+   lives here because the root page is frozen until a build is approved.
+   Defect 6: the header was sticky only under 720px, so on desktop the nav
+   scrolled away for the rest of a 7,163px page. Sticky at every width, with the
+   same solid backdrop the phone bar already uses, and never translated away. */
+header{position:sticky;top:0;z-index:120;background:rgba(8,8,11,.94);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:transform .26s cubic-bezier(.22,1,.36,1)}
+header.is-hidden{transform:none}
+</style></head>
 <body>
 <div class="grain"></div>
 

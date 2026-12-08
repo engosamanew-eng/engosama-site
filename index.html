@@ -75,10 +75,7 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
 
   /* nav */
-  /* the bar is not a separate black strip: it shades into the tone of the section
-     under it, so there is no line and no step where the page starts */
-  header{position:relative;z-index:6;border-bottom:0;
-    background:linear-gradient(to bottom,#08080B 0%,#0B0E15 58%,#191B21 100%)}
+  header{position:relative;z-index:6;border-bottom:1px solid var(--line)}
   .nav{display:flex;align-items:center;justify-content:space-between;height:78px}
   .brand{display:flex;align-items:center;gap:12px}
   .mark{position:relative;overflow:hidden;width:38px;height:38px;border-radius:12px;background:var(--lime);color:#08080B;
@@ -254,11 +251,6 @@
     font-size:11.5px;line-height:1.55;font-weight:600;box-shadow:0 16px 34px -20px #000;
     opacity:0;visibility:hidden;transition:opacity .22s var(--ease-soft);pointer-events:none;
     direction:rtl;text-align:start}
-  @media (max-width:720px){
-    /* a phone has no room for a 172px bubble beside him: a compact two-line pill
-       fits against his box, which is what keeps the words with the speaker */
-    #climberSay{max-width:138px;font-size:10.5px;line-height:1.45;padding:6px 9px;border-radius:10px}
-  }
   @media(prefers-reduced-motion:reduce){#climber.idle{animation:none}}
 
   /* marquee */
@@ -667,8 +659,7 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
     /* at phone width the pill lives in the header, beside the language chip:
        always visible, never over body copy. The header is sticky so it stays
        reachable while the page scrolls, with a solid backdrop under it. */
-    header{position:sticky;top:0;z-index:120;
-      background:linear-gradient(to bottom,#08080B 0%,#0A0D14 55%,#162236 100%);
+    header{position:sticky;top:0;z-index:120;background:rgba(8,8,11,.94);
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
       transition:transform .26s cubic-bezier(.22,1,.36,1)}
     /* the bar no longer leaves the frame at this width: it now carries the talk
@@ -805,8 +796,7 @@ body[data-weather="cold"] .g2{opacity:.8}
         <div class="badge3d">3D</div>
         <div class="fstack" id="fstack">
           <div class="flayer on" id="fposter">
-            <img class="body" src="hero-frames/left/body/f01.webp" alt="" fetchpriority="high" decoding="async">
-            <img class="head" src="hero-frames/left/head/f01.webp" alt="صورة أسامة" fetchpriority="high" decoding="async">
+            <img class="head" src="hero-frames/left/f01.webp" alt="صورة أسامة" fetchpriority="high" decoding="async">
           </div>
         </div>
         <div class="fhud" id="fhud">FRAME 13 / 25</div>
@@ -822,7 +812,7 @@ body[data-weather="cold"] .g2{opacity:.8}
       </div>
       <div class="talkwrap">
           <button class="talkbtn" type="button" id="talkBtn">🔊 خلّيه يكلّمك</button>
-          <div class="talkcap" id="talkCap">دوس وأنا أحكيلك بنفسي — صوتي الحقيقي.</div>
+          <div class="talkcap" id="talkCap">دوس وأنا أحكيلك بنفسي. ولو صوت تليفونك مش شغال، الكلام هيظهر مكتوب.</div>
         </div>
     </div>
   </div>
@@ -1015,7 +1005,7 @@ body[data-weather="cold"] .g2{opacity:.8}
   const g1 = document.querySelector('.g1'), g2 = document.querySelector('.g2');
 
   let imgs = [], FRAME_COUNT = 0, CENTER = 1, ONE_WAY = false, SEAM = -1, blending = false;
-  let cur = 0.5, tgt = 0.5, curY = 0.5, tgtY = 0.5, shown = 0, dispF = -1;
+  let cur = 0.5, tgt = 0.5, curY = 0.5, tgtY = 0.5, shown = 0;
   let ptrX = 0.5, ptrY = 0.5, ptrSX = 0.5, ptrSY = 0.5;
 
   const pad2 = i => String(i).padStart(2, '0');
@@ -1167,7 +1157,6 @@ body[data-weather="cold"] .g2{opacity:.8}
     if (ONE_WAY) { cur = tgt = 0; curY = tgtY = 0.5; }
     CENTER = ONE_WAY ? 1 : Math.ceil(FRAME_COUNT / 2);
     shown = CENTER - 1;
-    dispF = -1;
     const wanted = { body: srcFor(disp[shown], 'body'), head: srcFor(disp[shown], 'head'), full: srcFor(disp[shown]) };
     if (poster) {
       // the poster must be showing the frame the sequence starts on
@@ -1227,120 +1216,62 @@ body[data-weather="cold"] .g2{opacity:.8}
   function paint() {
     if (!FRAME_COUNT) return;
     if (shown !== ensured) { ensured = shown; ensureWindow(shown, 4); }
-    /* The turn is one continuous move, not a slideshow. The drawn position chases
-       the spring and never advances more than one frame per paint, so a frame is
-       never skipped, and the two frames either side of it are blended by the
-       fraction between them, so a frame is never cut to either. */
-    const wantF = cur * (FRAME_COUNT - 1);
-    if (dispF < 0) dispF = wantF;
-    else {
-      const dF = wantF - dispF;
-      if (Math.abs(dF) > 0.02) dispF += Math.max(-1, Math.min(1, dF));
-      else dispF = wantF;
-    }
-    const f0 = Math.max(0, Math.min(FRAME_COUNT - 1, Math.floor(dispF)));
-    const f1 = Math.min(FRAME_COUNT - 1, f0 + 1);
-    const frac = Math.max(0, Math.min(1, dispF - f0));
-    const readyAt = function (i) { return !!(imgs[i] && !imgs[i].querySelector('img[data-src]')); };
-    const near = frac < 0.5 ? f0 : f1;
-    if (!readyAt(f0) && !readyAt(f1)) {
-      /* nothing to show yet: keep the last painted frame and pull the neighbours */
-      ensure(near); ensureWindow(near, 3);
+    const fpos = cur * (FRAME_COUNT - 1);
+    const BAND = 1.8;
+    const inBand = SEAM > 0 && SEAM + 1 < FRAME_COUNT && Math.abs(fpos - (SEAM + 0.5)) < BAND;
+    if (inBand) {
+      // the two clips are different sources: dissolve across the join instead of cutting
+      const t = Math.max(0, Math.min(1, (fpos - (SEAM + 0.5 - BAND)) / (2 * BAND)));
+      if (!blending) {
+        imgs.forEach(el => el.classList.remove('on'));
+        imgs[SEAM].classList.add('on');
+        imgs[SEAM + 1].classList.add('on');
+        blending = true;
+      }
+      imgs[SEAM].style.opacity = (1 - t).toFixed(3);
+      imgs[SEAM + 1].style.opacity = t.toFixed(3);
+      shown = t < 0.5 ? SEAM : SEAM + 1;
     } else {
-      if (!readyAt(f0)) { ensure(f0); ensureWindow(f0, 2); }
-      if (!readyAt(f1)) { ensure(f1); ensureWindow(f1, 2); }
-      const oa = readyAt(f0) ? 1 - frac : 0;
-      const ob = readyAt(f1) ? frac : 0;
-      const tot = (oa + ob) || 1;
-      for (let i = 0; i < imgs.length; i++) {
-        const el = imgs[i];
-        if (i === f0 || i === f1) {
-          if (!el.classList.contains('on')) el.classList.add('on');
-          el.style.opacity = ((i === f0 ? oa : ob) / tot).toFixed(3);
-        } else if (el.classList.contains('on')) {
-          el.classList.remove('on');
-          el.style.opacity = '';
+      if (blending) {
+        imgs[SEAM].style.opacity = '';
+        imgs[SEAM + 1].style.opacity = '';
+        imgs[SEAM].classList.remove('on');
+        imgs[SEAM + 1].classList.remove('on');
+        imgs[shown].classList.add('on');
+        blending = false;
+      }
+      const idx = Math.max(0, Math.min(FRAME_COUNT - 1, Math.round(fpos)));
+      if (idx !== shown) {
+        // never cut to a frame that is still downloading: keep the last painted
+        // one until the target is ready, and pull the frames around it now.
+        if (imgs[idx] && imgs[idx].querySelector('img[data-src]')) {
+          ensure(idx); ensureWindow(idx, 3);
+        } else if (imgs[idx]) {
+          imgs[shown].classList.remove('on');
+          imgs[idx].classList.add('on');
+          shown = idx;
         }
       }
-      shown = near;
-    }
-    if (hud) hud.textContent = 'FRAME ' + pad2(shown + 1) + ' / ' + FRAME_COUNT;
-    paint();
-    window.__frameCount = FRAME_COUNT;
-    window.__ready = true;
-  }
-
-  var joltT0 = 0;
-  function joltOff(t) {
-    if (!joltT0) return 0;
-    var d = (t - joltT0) / 1000;
-    if (d > 0.9) { joltT0 = 0; return 0; }
-    return Math.sin(d * 46) * 7 * Math.exp(-d * 5.5);
-  }
-  window.__jolt = function () { joltT0 = (window.performance || Date).now(); };
-
-  function paint() {
-    if (!FRAME_COUNT) return;
-    if (shown !== ensured) { ensured = shown; ensureWindow(shown, 4); }
-    /* The turn is one continuous move, not a slideshow. The drawn position chases
-       the spring and never advances more than one frame per paint, so a frame is
-       never skipped, and the two frames either side of it are blended by the
-       fraction between them, so a frame is never cut to either. */
-    const wantF = cur * (FRAME_COUNT - 1);
-    if (dispF < 0) dispF = wantF;
-    else {
-      const dF = wantF - dispF;
-      if (Math.abs(dF) > 0.02) dispF += Math.max(-1, Math.min(1, dF));
-      else dispF = wantF;
-    }
-    const f0 = Math.max(0, Math.min(FRAME_COUNT - 1, Math.floor(dispF)));
-    const f1 = Math.min(FRAME_COUNT - 1, f0 + 1);
-    const frac = Math.max(0, Math.min(1, dispF - f0));
-    const readyAt = function (i2) { return !!(imgs[i2] && !imgs[i2].querySelector('img[data-src]')); };
-    const near = frac < 0.5 ? f0 : f1;
-    if (!readyAt(f0) && !readyAt(f1)) {
-      /* nothing to show yet: keep the last painted frame and pull the neighbours */
-      ensure(near); ensureWindow(near, 3);
-    } else {
-      if (!readyAt(f0)) { ensure(f0); ensureWindow(f0, 2); }
-      if (!readyAt(f1)) { ensure(f1); ensureWindow(f1, 2); }
-      const oa = readyAt(f0) ? 1 - frac : 0;
-      const ob = readyAt(f1) ? frac : 0;
-      const tot = (oa + ob) || 1;
-      for (let i2 = 0; i2 < imgs.length; i2++) {
-        const el = imgs[i2];
-        if (i2 === f0 || i2 === f1) {
-          if (!el.classList.contains('on')) el.classList.add('on');
-          el.style.opacity = ((i2 === f0 ? oa : ob) / tot).toFixed(3);
-        } else if (el.classList.contains('on')) {
-          el.classList.remove('on');
-          el.style.opacity = '';
-        }
-      }
-      shown = near;
     }
     if (hud) hud.textContent = 'FRAME ' + pad2(shown + 1) + ' / ' + FRAME_COUNT;
     const px = (ptrSX - 0.5) * 2, py = (ptrSY - 0.5) * 2;
 
     // parallax: the head leads, the shoulders follow at a fraction of it,
     // the page background (the glow) stays put. No warping inside a layer.
-    // Both blended frames get the same transform, or the pair would drift apart.
-    const jo = joltOff((window.performance || Date).now());
-    const headTf = 'translate3d(' + (px * 11 + jo).toFixed(2) + 'px,' + (py * 6 + jo * 0.5).toFixed(2) +
-      'px,0) rotate(' + (px * 1.4).toFixed(2) + 'deg) scale(' + (1 + Math.abs(px) * 0.015).toFixed(3) + ')';
-    const bodyTf = 'translate3d(' + (px * 4).toFixed(2) + 'px,' + (py * 2.5).toFixed(2) +
-      'px,0) rotate(' + (px * 0.45).toFixed(2) + 'deg)';
-    const visLayers = (f0 === f1) ? [imgs[shown]] : [imgs[f0], imgs[f1]];
-    for (let li = 0; li < visLayers.length; li++) {
-      const act = visLayers[li];
-      if (!act) continue;
-      const hd = act.querySelector('.head'), bd = act.querySelector('.body');
-      if (hd) hd.style.transform = headTf;
-      if (bd) bd.style.transform = bodyTf;
+    const act = imgs[shown];
+    const hd = act && act.querySelector('.head');
+    const bd = act && act.querySelector('.body');
+    if (hd && bd) {
+      const jo = joltOff((window.performance || Date).now());
+      hd.style.transform = 'translate3d(' + (px * 11 + jo).toFixed(2) + 'px,' + (py * 6 + jo * 0.5).toFixed(2) +
+        'px,0) rotate(' + (px * 1.4).toFixed(2) + 'deg) scale(' + (1 + Math.abs(px) * 0.015).toFixed(3) + ')';
+      bd.style.transform = 'translate3d(' + (px * 4).toFixed(2) + 'px,' + (py * 2.5).toFixed(2) +
+        'px,0) rotate(' + (px * 0.45).toFixed(2) + 'deg)';
+      if (window.__mouthEl) window.__mouthEl.style.transform = 'translate(-50%,-50%) ' + hd.style.transform;
+      /* the figure keeps its pointer lead through the handover instead of snapping */
+      var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
+      if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = hd.style.transform;
     }
-    /* the figure keeps its pointer lead through the handover instead of snapping */
-    var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
-    if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = headTf;
     const sy = 0;                                              // anchored: the portrait never drifts
     if (g1) g1.style.transform = 'translate(' + (px * -30).toFixed(1) + 'px,' + ((py * -18) - sy * 0.35).toFixed(1) + 'px)';
     if (g2) g2.style.transform = 'translate(' + (px * -20).toFixed(1) + 'px,' + ((py * 12) - sy * 0.22).toFixed(1) + 'px)';
@@ -1746,11 +1677,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   /* The caption under «خلّيه يكلّمك» is always on screen, so the button can never
      look dead: it starts with the welcome line and then reports whatever the
      voice engine is doing. */
-  /* the caption describes what the press does, because it now does it. The
-     written fallback is not part of the promise: it is only said when playback
-     actually fails, in its own note. */
-  var CAP_DEFAULT = 'دوس وأنا أحكيلك بنفسي — صوتي الحقيقي.';
-  var CAP_NO_CLIP = 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.';
+  var CAP_DEFAULT = 'دوس وأنا أحكيلك بنفسي. ولو صوت تليفونك مش شغال، الكلام هيظهر مكتوب.';
+  /* he only ever speaks Arabic, and on the English page that is the character
+     rather than a fault: the caption says so instead of blaming the device */
+  var CAP_NO_CLIP = 'بيتكلم عربي — والكلام قدامك بالإنجليزي.';
   function sayNote(t){
     if (note) note.textContent = t || '';
     if (talkCap) talkCap.textContent = t || CAP_DEFAULT;
@@ -1929,6 +1859,61 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      speechSynthesis audio cannot be read back, so the mouth is driven by the
      utterance itself: onboundary fires once per word with its offset, and between
      two words we run an open/close cycle. Rest pose the moment the sentence ends. */
+  var mouth = null, mOn = false, mPhase = 0, mAmp = 0, mRaf = 0, mAudio = false;
+  function mouthInit(){
+    if (mouth) return mouth;
+    var stack = document.getElementById('fstack');
+    if (!stack) return null;
+    mouth = document.createElement('div');
+    mouth.id = 'talkMouth';
+    stack.appendChild(mouth);
+    window.__mouthEl = mouth;
+    return mouth;
+  }
+  function mouthFrame(){
+    if (!mOn) return;
+    mPhase += 0.58;
+    var osc = 0.5 + 0.5 * Math.sin(mPhase);
+    /* with a clip playing the amplitude comes from the clip's own sound: the jaw
+       moves because the audio moves, and a silent moment closes the mouth */
+    if (!mAudio) mAmp *= 0.988;
+    var v = mAmp * (mAudio ? 1 : (0.32 + 0.68 * osc));
+    /* the lips are drawn in one fixed spot, so the patch only belongs on the face
+       while the face is still near the front. Past a quarter turn it fades out
+       completely, which keeps it off the beard and the cheek in profile. */
+    var turn = 0;
+    try { turn = ONE_WAY ? Math.min(1, Math.abs(cur)) : Math.min(1, Math.abs(cur - 0.5) * 2); } catch (e) {}
+    var frontal = Math.max(0, Math.min(1, (0.26 - turn) / 0.26));
+    frontal = frontal * frontal * (3 - 2 * frontal);
+    var faceLeft = ONE_WAY ? (cur > 0.5) : (cur < 0.5);
+    mouth.style.left = (45.5 + (faceLeft ? -5.5 : 5.5) * turn).toFixed(2) + '%';
+    mouth.style.height = (0.5 + v * 2.7 * frontal).toFixed(2) + '%';
+    mouth.style.opacity = ((0.08 + v * 0.86) * frontal).toFixed(2);
+    mRaf = requestAnimationFrame(mouthFrame);
+  }
+  /* preview hook: force the lips open for a visual check (no UI, never called by the page) */
+  window.__mouthPreview = function(on){
+    if (on) { mouthInit(); if (!mouth) return; mOn = true; mAmp = 1; mPhase = 0; cancelAnimationFrame(mRaf); mouthFrame(); }
+    else { mOn = false; if (mouth) { mouth.style.height = '0%'; mouth.style.opacity = '0'; } }
+  };
+  function mouthStart(){
+    mouthInit();
+    if (!mouth) return;
+    mOn = true; mAmp = 1; mPhase = 0;
+    cancelAnimationFrame(mRaf); mouthFrame();
+    var b = document.getElementById('talkBtn');
+    if (b) b.classList.add('playing');
+  }
+  function mouthWord(){ mAmp = 1; }
+  function mouthStop(){
+    mOn = false; cancelAnimationFrame(mRaf);
+    if (mouth) { mouth.style.height = '0%'; mouth.style.opacity = '0'; }
+    var b = document.getElementById('talkBtn');
+    if (b) b.classList.remove('playing');
+  }
+  window.__mouthWord = mouthWord;
+  window.__mouthStart = mouthStart;
+  window.__mouthStop = mouthStop;
 
   /* iOS will not speak until a user gesture has started the engine once, and it
      drops the first utterance if it is still locked. So: unlock on the first tap
@@ -1985,37 +1970,108 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }, true);
   function clipStop(){
     if (clipCur) { try { clipCur.pause(); clipCur.currentTime = 0; } catch (e) {} clipCur = null; }
-    clipBusy(false);
+    mouthAudioStop(); mouthStop(); clipBusy(false);
   }
-  /* the recorded line actually plays. This function was being called and had
-     been lost, so every press threw, the throw was swallowed, and the visitor
-     was told the line had no recording. One clip at a time: a new line stops the
-     old one, the same line restarts from the top. */
-  function playClip(url){
-    if (!url) return false;
-    clipStop();
-    var el = clipEls[url];
-    if (!el) {
-      el = clipEls[url] = new Audio(url);
-      el.preload = 'auto';
-      el.addEventListener('ended', function () { if (clipCur === el) clipCur = null; });
-    }
+  /* ---------- the mouth is driven by the sound, not by a timer ----------
+     The clip is routed through an AnalyserNode and its RMS sets the openness, with
+     a fast attack and a slow release so it does not chatter on every sample. If
+     the graph cannot be built, or it reads silence for a full second while the
+     clip is playing, the mouth falls back to continuous movement: a frozen jaw on
+     a speaking character is worse than a busy one. */
+  var actx = null, analyser = null, aBuf = null, aRaf = 0, aSilent = 0;
+  function analyserFor(a){
     try {
-      el.currentTime = 0;
-      el.volume = 1;
-      /* the switch silences the line without pretending it failed: the clip
-         still plays, it just plays muted */
-      el.muted = !!(window.__isMuted && window.__isMuted());
-      clipCur = el;
-      var p = el.play();
-      if (p && p.catch) p.catch(function () { if (clipCur === el) clipCur = null; });
-    } catch (e) { clipCur = null; return false; }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!actx) {
+        actx = new AC();
+        analyser = actx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.4;
+        aBuf = new Uint8Array(analyser.fftSize);
+      }
+      if (!a.__src) { a.__src = actx.createMediaElementSource(a); a.__src.connect(analyser); analyser.connect(actx.destination); }
+      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+      return true;
+    } catch (e) { return false; }
+  }
+  function mouthLoop(){
+    if (!mOn || !analyser || !clipCur) { mAudio = false; return; }
+    analyser.getByteTimeDomainData(aBuf);
+    var sum = 0;
+    for (var i = 0; i < aBuf.length; i++) { var d = (aBuf[i] - 128) / 128; sum += d * d; }
+    var rms = Math.sqrt(sum / aBuf.length);
+    var target = Math.min(1, rms * 7);
+    mAmp = target > mAmp ? target : mAmp * 0.75 + target * 0.25;   /* fast in, slow out */
+    if (target > 0.03) aSilent = 0; else aSilent += 16;
+    if (aSilent > 1000) { mAudio = false; return; }                 /* silent a full second: back to continuous */
+    mAudio = true;
+    aRaf = requestAnimationFrame(mouthLoop);
+  }
+  function mouthAudioStart(a){
+    if (!analyserFor(a)) { mAudio = false; return; }
+    aSilent = 0;
+    cancelAnimationFrame(aRaf);
+    aRaf = requestAnimationFrame(mouthLoop);
+  }
+  function mouthAudioStop(){ cancelAnimationFrame(aRaf); mAudio = false; }
+
+  /* ---------- the sound toggle: mute for real ---------- */
+  var muted = false;
+  try { muted = localStorage.getItem('osama-site-muted') === '1'; } catch (e) {}
+  function applyMute(){
+    /* a muted page must not look like it is talking: the clip stops and the
+       mouth stops with it, and the control shows which way it is set */
+    if (muted) { try { clipStop(); } catch (e) {} }
+    var b = document.querySelector('.snd');
+    if (b) {
+      /* its own class, not 'on': that one belongs to the page's UI sounds and
+         the two meanings were fighting over the same icon */
+      b.classList.toggle('muted', muted);
+      b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      b.setAttribute('aria-label', muted ? 'الصوت مقفول' : 'الصوت');
+    }
+    try { localStorage.setItem('osama-site-muted', muted ? '1' : '0'); } catch (e) {}
+  }
+  window.__isMuted = function(){ return muted; };
+  window.__setMuted = function(v){ muted = !!v; applyMute(); };
+  window.__toggleMute = function(){ muted = !muted; applyMute(); return muted; };
+  applyMute();
+  function playClip(url){
+    clipStop();
+    var a = clipEls[url], cold = false;
+    if (!a) {
+      cold = true;
+      a = new Audio();
+      a.preload = 'auto';
+      a.src = url;
+      clipEls[url] = a;
+      a.addEventListener('playing', function(){ clipBusy(false); }, { once: true });
+      a.addEventListener('error', function(){ clipBusy(false); }, { once: true });
+      a.addEventListener('ended', function(){ if (clipCur === a) { clipCur = null; mouthStop(); } });
+    }
+    clipCur = a;
+    if (cold) clipBusy(true);
+    try { a.currentTime = 0; } catch (e) {}   /* a second tap restarts, never layers */
+    /* muted: the words stay available as text, the sound and the mouth do not run */
+    if (muted) { clipCur = null; clipBusy(false); mouthAudioStop(); mouthStop(); return true; }
+    mouthStart();
+    mouthAudioStart(a);
+    var pr = a.play();
+    if (pr && pr.catch) pr.catch(function(){ mouthStop(); clipBusy(false); });
     return true;
   }
-
-  window.__clipStop = clipStop;
-  /* unmuting must not leave a clip that is already running silent */
-  window.__clipUnmute = function(){ if (clipCur) { try { clipCur.muted = false; } catch (e) {} } };
+  /* prefetch exactly one clip, the greeting, and only after the page is idle */
+  window.addEventListener('load', function(){
+    var M = window.SITE_VOICE || {}, k = Object.keys(M)[0];
+    if (!k) return;
+    var a = new Audio();
+    a.preload = 'auto';
+    a.src = M[k];
+    clipEls[M[k]] = a;
+  });
+  window.__say = function(text){ return speak(text); };
+  window.__mouthMode = function(){ return mAudio ? 'audio' : 'continuous'; };
   window.__clipState = function(){
     return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
                        currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;
@@ -2056,8 +2112,13 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var u = new SpeechSynthesisUtterance(said);
       u.voice = voice; u.lang = voice.lang || (lang === 'ar' ? 'ar-EG' : 'en-US');
       u.rate = 0.90; u.pitch = 0.80;   /* deep, unhurried: documentary narration */
+      u.onstart = mouthStart;
+      u.onboundary = function(){ mouthWord(); };
+      u.onend = mouthStop;
+      u.onerror = mouthStop;
       try { window.speechSynthesis.resume(); } catch (e) {}
       window.speechSynthesis.speak(u);
+      mouthStart();                 // some engines start late; keep the lips moving with the voice
       setTimeout(function(){
         var ss = window.speechSynthesis;
         if (ss.speaking || ss.pending) { tries = 0; return; }
@@ -2076,7 +2137,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     } catch (e) { return false; }
   }
   var EN_FALLBACK_EN = 'I am not sure about that one. Message Osama on WhatsApp and he will answer you directly.';
-  window.__hush = function(){ try{ window.speechSynthesis.cancel(); }catch(e){} };
+  window.__hush = function(){ try{ window.speechSynthesis.cancel(); }catch(e){} mouthStop(); };
   window.__speak = speak;
   if (vBtn) vBtn.addEventListener('click', function(){
     if (arVoices.length < 2) return;
@@ -2226,7 +2287,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (window.__openAsstWith) window.__openAsstWith(INTRO);
       /* a line with no clip says so in its own words; the device-fault sentence is
          kept for a real playback failure */
-      sayNote(CAP_NO_CLIP);
+      sayNote(said ? 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.' : CAP_NO_CLIP);
     }, 900);
   });
 
@@ -2729,33 +2790,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var clRot = 0, st = 'idle', overhead = false;
   var SLEEP_AFTER = 10000;
 
-  /* One image cannot dissolve into the next, so the frame that is leaving stays
-     under the new one for the length of the step and fades out: two sprite frames
-     become a dissolve instead of a cut, which is as fluid as a 12fps source gets. */
-  var clB = null;
-  function setFrame(src) {
-    if (!cl || !src || cl.src === src) return;
-    if (!clB) {
-      clB = document.createElement('img');
-      clB.id = 'climberB';
-      clB.alt = '';
-      clB.setAttribute('aria-hidden', 'true');
-      clB.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none';
-      cl.parentNode.insertBefore(clB, cl.nextSibling);
-    }
-    clB.src = cl.src;
-    clB.style.transition = 'none';
-    clB.style.opacity = '1';
-    cl.style.transition = 'none';
-    cl.style.opacity = '0';
-    cl.src = src;
-    requestAnimationFrame(function () {
-      cl.style.transition = 'opacity 90ms linear';
-      clB.style.transition = 'opacity 90ms linear';
-      cl.style.opacity = '1';
-      clB.style.opacity = '0';
-    });
-  }
   function pad(i) { return (i < 10 ? '0' : '') + i; }
   function srcOf(name, i) {
     var p = P[name];
@@ -2774,7 +2808,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R', idleHome = -1;
   var wantX = 0, wantY = 0, wantAtt = false, wantIdx = -1;
   var lastSaid = -1, said = { work: 0, video: 0, person: 0 };
-  var sayTimer = 0, sayShown = false, sayPlaced = true, spokeOnce = false;
+  var sayTimer = 0, sayShown = false, sayPlaced = true;
   var lastScrollAt = 0, lastY = window.pageYOffset, sitTimer = 0;
   var oncePose = null, onceUntil = 0, arrivedAt = -1, strandBox = null;
 
@@ -2801,10 +2835,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     /* a surface is anything with something under his body: a wide card edge, a
        section rule, the works rail, or any width above 900 where the cards are
        wide enough. The bug was him lying over empty space, not on a card. */
-    /* the lying frame is wide and flat and reaches past the spot that cleared
-       the copy: where it would lie across a word he sits instead */
-    var lb = poseBox(P.sleep);
-    if (hitsText(posX, posY, lb[0], lb[1])) return false;
     if (window.innerWidth >= 900) return true;
     return onSectionLedge() || onCardLedge() || onRailLedge();
   }
@@ -3268,12 +3298,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
     tx = clamp(tx, 2, window.innerWidth - bw - 2);
     ty = clamp(ty, TOPMIN, vh - BOTMAX);
-    /* no word and no control is ever under him: slide along the ledge to the
-       nearest clear spot, and where the ledge has none the margin wins */
-    if (!travel && hitsText(tx, ty, bw, bh)) {
-      var cs2 = clearSpot(tx, ty, bw, bh);
-      if (cs2) { tx = cs2[0]; ty = cs2[1]; }
-    }
 
     wantX = tx; wantY = ty; wantAtt = isAttached; wantIdx = ai;
     if (!travel) {
@@ -3301,7 +3325,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     } else {
       cl.style.transform = 'none';
     }
-    if (clB) { clB.style.transformOrigin = cl.style.transformOrigin; clB.style.transform = cl.style.transform; }
     attached = travel ? false : isAttached;
     actIdx = travel ? actIdx : ai;
     /* the ledge is drawn only while a lying frame is on a section edge, sized to
@@ -3412,19 +3435,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return [posX + t[0], posY + t[1]];
   }
 
-  /* ---------- travel: he shoots a thread to the next perch and rides it there ----------
-     one rule for every move: the thread runs from the fist he is hanging by to the fist
-     he will land on, and his body slides along that same line, so the web and the
-     movement describe one thing. */
-  var travel = null, lastAtt = -1, patchUntil = 0, holdUntil = 0, holdDim = 1;
+  /* ---------- travel: shoot the strand, then swing on it to the next perch ---------- */
+  var travel = null, lastAtt = -1, patchUntil = 0;
   var FLY_ON = 2.2, FLY_OFF = 1.2, fastAt = 0;
-
-  /* the point on the strand, sag and all - the same maths strandPath draws with */
-  function curveAt(x0, y0, x1, y1, bow, k) {
-    var mx = (x0 + x1) / 2 + (y1 - y0) * bow, my = (y0 + y1) / 2 - (x1 - x0) * bow;
-    var u = 1 - k;
-    return [u * u * x0 + 2 * u * k * mx + k * k * x1, u * u * y0 + 2 * u * k * my + k * k * y1];
-  }
 
   /* the mode comes from the distance and from where the target sits on screen */
   function pickMode(t) {
@@ -3441,42 +3454,42 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function startTravel(ti) {
     var t = resolveTarget(ti, P.land);
     if (!t) return;
+    var y = window.pageYOffset;
     var mode = pickMode(t);
-    var hx0 = posX + W * GRIP.x, hy0 = posY + H * GRIP.y;        /* the fist he holds on with */
-    var hx1 = t.x + W * GRIP.x, hy1 = t.y + H * GRIP.y;          /* the fist that lands */
-    var dx = hx1 - hx0, dy = hy1 - hy0;
-    var dd = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-    /* the thread he rides is his path, so the path itself is bent until it clears
-       every word on the way: same curve for the drawn strand and for his body */
-    var bow0 = dx === 0 ? 0 : -Math.sign(dx) * Math.min(0.06, 26 / Math.max(dd, 120));
-    var bow = bow0, bows = [bow0, 0, 0.1, -0.1, 0.18, -0.18, 0.26, -0.26];
-    for (var bi = 0; bi < bows.length; bi++) {
-      if (!strandCrossesText(hx0, hy0, hx1, hy1, bows[bi])) { bow = bows[bi]; break; }
-    }
     travel = { idx: ti, mode: mode, x0: posX, y0: posY, x1: t.x, y1: t.y,
-               hx0: hx0, hy0: hy0, hx1: hx1, hy1: hy1,
-               bow: bow,
-               /* where even a bent path has to cross a word, the thread is drawn
-                  faint over it: never fully bright over text, but never dropped */
-               dim: strandCrossesText(hx0, hy0, hx1, hy1, bow),
                edgeY: t.edgeY, t0: nowMs() };
-    holdUntil = 0;
-    pose('swing');
-    clRot = 0;
-    /* the thread is drawn once, the whole way, and stays drawn: it is the path */
-    strandPath(strands[0], hx0, hy0, hx1, hy1, travel.bow);
-    showStrand(strands[0], true);
-    burstAt(strands[0], hx1, hy1, nowMs(), 11);
+    webClear();
+    if (mode === 'web') {
+      var ax = t.x + W * GRIP.x;
+      var ay = Math.max(10, t.edgeY - Math.max(16, H * 0.09));   /* never off the top edge */
+      var g0x = posX + W * GRIP.x, g0y = posY + H * GRIP.y;
+      travel.ax = ax; travel.ayDoc = ay + y;
+      travel.r0 = Math.max(70, Math.sqrt((g0x - ax) * (g0x - ax) + (g0y - ay) * (g0y - ay)));
+      travel.r1 = Math.max(40, (t.y + H * GRIP.y) - ay);
+      travel.th0 = Math.atan2(g0x - ax, g0y - ay);
+      pose('swing');
+      showStrand(strands[0], true);
+      burstAt(strands[0], ax, ay, nowMs(), 14);
+    } else if (mode === 'descend') {
+      pose('descend');
+      clRot = -LEAN.descend;
+    } else if (mode === 'walk') {
+      pose('traverse');
+      clRot = 0;
+      travel.walkY = t.edgeY - poseOff(P.traverse, 0);
+    } else if (mode === 'hop') {
+      pose('land');
+      clRot = 0;
+    } else {
+      clRot = 0;                       /* the shuffle keeps the pose he is already in */
+    }
   }
 
   function endTravel(tr) {
     posX = Math.round(tr.x1); posY = Math.round(tr.y1);
+    showStrand(strands[0], false);
     clRot = 0;
     travel = null;
-    /* the thread he just rode stays a beat after he lands, then fades: the web is the
-       route he took, not a decoration that vanishes the moment he lets go */
-    holdUntil = nowMs() + 1100;
-    holdDim = tr.dim ? 0.3 : 1;
     lastAtt = tr.idx;
     arrivedAt = tr.idx;
     /* the landing holds its frame for a beat: without this a travelled arrival
@@ -3489,32 +3502,78 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var tr = travel;
     if (!tr) return false;
     if (!perches[tr.idx]) { travel = null; webClear(); clRot = 0; return false; }
-    var t = now - tr.t0, k, e, dur;
-    if (tr.mode === 'shuffle') dur = 150;
-    else if (tr.mode === 'walk') dur = clamp(Math.abs(tr.x1 - tr.x0) * 1.8, 240, 560);
-    else if (tr.mode === 'hop') dur = 300;
-    else if (tr.mode === 'descend') dur = 420;
-    else dur = 780;
-    k = clamp(t / dur, 0, 1);
-    e = (tr.mode === 'hop' || tr.mode === 'shuffle') ? 1 - Math.pow(1 - k, 2) : 1 - Math.pow(1 - k, 3);
-    /* his fist rides the drawn line, so the thread is always under his hand */
-    var pt = curveAt(tr.hx0, tr.hy0, tr.hx1, tr.hy1, tr.bow, e);
-    posX = Math.round(pt[0] - W * GRIP.x);
-    posY = Math.round(pt[1] - H * GRIP.y);
-    /* he hangs from that fist and leans into the ride, back to upright at both ends */
-    var dirx = tr.hx1 === tr.hx0 ? 0 : (tr.hx1 > tr.hx0 ? 1 : -1);
-    clRot = dirx * LEAN.hang * Math.sin(Math.PI * k);
-    strandPath(strands[0], tr.hx0, tr.hy0, tr.hx1, tr.hy1, tr.bow);
-    showStrand(strands[0], true);
-    /* never fully bright over a word: faint where it has to pass one */
-    if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
-    if (t > dur) return endTravel(tr);
+    var t = now - tr.t0, k, e, gx, gy;
+
+    if (tr.mode === 'web') {
+      var ay = tr.ayDoc - window.pageYOffset, ax = tr.ax;
+      var SHOOT = 160, SWING = 470, SETTLE = 150;
+      if (t < SHOOT) {
+        var kk = t / SHOOT, hp = handPt();
+        strandPath(strands[0], hp[0], hp[1], hp[0] + (ax - hp[0]) * kk, hp[1] + (ay - hp[1]) * kk, 0.04);
+        return true;
+      }
+      k = clamp((t - SHOOT) / SWING, 0, 1);
+      e = 1 - Math.pow(1 - k, 3);
+      var th = tr.th0 * (1 - e);
+      var r = tr.r0 + (tr.r1 - tr.r0) * e;
+      gx = ax + Math.sin(th) * r; gy = ay + Math.cos(th) * r;
+      posX = Math.round(gx - W * GRIP.x);
+      posY = Math.round(gy - H * GRIP.y);
+      clRot = th * 180 / Math.PI - LEAN.swing * (1 - e);
+      strandPath(strands[0], gx, gy, ax, ay, 0.015);
+      if (t > SHOOT + SWING + SETTLE) return endTravel(tr);
+      return true;
+    }
+
+    if (tr.mode === 'descend') {
+      k = clamp(t / 400, 0, 1);
+      e = 1 - Math.pow(1 - k, 3);
+      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * e);
+      posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * e);
+      gx = posX + W * GRIP.x; gy = posY + H * GRIP.y;
+      strandPath(strands[0], gx, gy, gx + 12, 0, 0.02);   /* the line ends at the screen edge */
+      showStrand(strands[0], true);
+      if (t > 440) return endTravel(tr);
+      return true;
+    }
+
+    if (tr.mode === 'walk') {
+      var dur = clamp(Math.abs(tr.x1 - tr.x0) * 1.8, 220, 520);
+      var crawl = Math.max(60, dur - 150);
+      k = clamp(t / crawl, 0, 1);
+      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * k);
+      posY = Math.round(tr.walkY + (tr.y0 - tr.walkY) * 0);
+      if (t > crawl) {
+        /* the last 150ms pulls him up onto the edge from the crawl line */
+        var k3 = clamp((t - crawl) / 150, 0, 1);
+        var e3 = 1 - Math.pow(1 - k3, 3);
+        posY = Math.round(tr.walkY + (tr.y1 - tr.walkY) * e3);
+        posX = Math.round(tr.x1);
+        if (k3 >= 1) return endTravel(tr);
+      }
+      return true;
+    }
+
+    if (tr.mode === 'hop') {
+      k = clamp(t / 280, 0, 1);
+      e = 1 - Math.pow(1 - k, 2);
+      var bulge = Math.min(60, Math.abs(tr.x1 - tr.x0) * 0.22 + 18);
+      posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * e);
+      posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * e - Math.sin(k * Math.PI) * bulge);
+      if (t > 300) return endTravel(tr);
+      return true;
+    }
+
+    /* shuffle: the target is right next to him, so he just shifts */
+    k = clamp(t / 140, 0, 1);
+    posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * k);
+    posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * k);
+    if (t > 160) return endTravel(tr);
     return true;
   }
 
   /* ---------- the explain: three strands onto the card and a faint web over it ---------- */
   function explain(now) {
-    holdUntil = 0;
     var p = perches[actIdx];
     if (!p) return;
     var y = window.pageYOffset;
@@ -3526,15 +3585,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var fx = posX + PB3[0] * 0.5, fy = posY + PB3[1] * 0.97;
       var tx0 = cl2 + cw * 0.5, ty0 = edgeY + Math.min(20, chh * 0.04);
       var wasOn = strands[0].on;
-      if (strandCrossesText(fx, fy, tx0, ty0, 0.02)) {
-        /* no honest anchor for it: a web that is not there beats a web through his words */
-        showStrand(strands[0], false);
-        showStrand(strands[1], false);
-        showStrand(strands[2], false);
-        if (patchG) patchG.setAttribute('opacity', '0');
-        strandBox = null;
-        return;
-      }
       strandPath(strands[0], fx, fy, tx0, ty0, 0.02);
       if (!wasOn) burstAt(strands[0], tx0, ty0, now, 10);
       showStrand(strands[0], true);
@@ -3583,19 +3633,13 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var hp = (P[cur].ref === 'grip') ? handPt()
            : [posX + PB2[0] * 0.93, posY + PB2[1] * 0.25];
     var pts = [[0.18, 0.34], [0.55, 0.22], [0.84, 0.5]];
-    var drawn = 0;
     for (var i = 0; i < 3; i++) {
       var s = strands[i];
       var tx = cl2 + cw * pts[i][0], ty = edgeY + chh * pts[i][1];
-      /* a thread that cuts across the headline is not a web, it is a mistake:
-         any strand whose path crosses a word is not drawn at all */
-      if (strandCrossesText(hp[0], hp[1], tx, ty, 0.05)) { showStrand(s, false); continue; }
       strandPath(s, hp[0], hp[1], tx, ty, 0.05);
       burstAt(s, tx, ty, now, 12);
       showStrand(s, true);
-      drawn++;
     }
-    if (!drawn) { if (patchG) patchG.setAttribute('opacity', '0'); strandBox = null; return; }
     if (patchG) {
       patchG.setAttribute('transform', 'translate(' + ((cl2 + cr) / 2).toFixed(1) + ',' +
         (edgeY + chh * 0.45).toFixed(1) + ') scale(' + (cw / 2).toFixed(1) + ',' + (chh * 0.55).toFixed(1) + ')');
@@ -3605,11 +3649,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   function fadeWeb(now) {
-    if (holdUntil) {
-      if (now >= holdUntil) { holdUntil = 0; showStrand(strands[0], false); }
-      else if (strands[0].on) strands[0].g.style.opacity = String(((0.12 + 0.88 * ((holdUntil - now) / 1100)) *
-        (dCrossesText(strands[0].core.getAttribute('d')) ? 0.3 : 1)).toFixed(3));
-    }
     for (var i = 0; i < strands.length; i++) {
       var s = strands[i];
       if (!s.on || !s.at) continue;
@@ -3637,85 +3676,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return (w > 0 && h > 0) ? w * h : 0;
   }
 
-  /* every word and every control on screen. Nothing he stands on, lies on or
-     throws a thread across may cover one. */
-  var tbCache = [], tbAt = -1e9;
-  function textBoxes() {
-    var now = nowMs();
-    if (now - tbAt < 400 && tbCache.length) return tbCache;
-    tbAt = now;
-    tbCache = [];
-    var ns = document.querySelectorAll('h1,h2,h3,h4,p,b,.eyebrow,.btn,.cta a,.fcta,.chip,.float,.badge3d,bdi');
-    for (var i = 0; i < ns.length; i++) {
-      var b = ns[i].getBoundingClientRect();
-      if (b.width < 14 || b.height < 8 || b.bottom < 0 || b.top > window.innerHeight) continue;
-      tbCache.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
-    }
-    return tbCache;
-  }
-  function hitsText(x, y, w, h) {
-    var tb = textBoxes();
-    for (var i = 0; i < tb.length; i++) {
-      var t = tb[i];
-      if (Math.min(x + w, t.r) - Math.max(x, t.l) > 2 && Math.min(y + h, t.b) - Math.max(y, t.t) > 2) return true;
-    }
-    return false;
-  }
-  /* sampled along the curve itself: a control-point box is too crude to route with */
-  function strandCrossesText(x0, y0, x1, y1, bow) {
-    var mx = (x0 + x1) / 2 + (y1 - y0) * (bow || 0), my = (y0 + y1) / 2 - (x1 - x0) * (bow || 0);
-    var tb = textBoxes();
-    for (var k = 0; k <= 24; k++) {
-      var u = k / 24, m = 1 - u;
-      var x = m * m * x0 + 2 * m * u * mx + u * u * x1;
-      var y = m * m * y0 + 2 * m * u * my + u * u * y1;
-      for (var i = 0; i < tb.length; i++) {
-        var q = tb[i];
-        if (x > q.l - 1 && x < q.r + 1 && y > q.t - 1 && y < q.b + 1) return true;
-      }
-    }
-    return false;
-  }
-  /* the drawn path itself, tested against the text where it is right now: the
-     page scrolls under a thread, so this is checked every frame, not once */
-  function dCrossesText(d) {
-    var v = (d || '').match(/-?\d+(\.\d+)?/g);
-    if (!v || v.length < 6) return false;
-    v = v.map(Number);
-    /* fresh boxes: a cached list is hundreds of pixels stale mid-scroll, and a
-       thread would then be judged clean against where the words used to be */
-    tbAt = -1e9;
-    var tb = textBoxes();
-    for (var k = 0; k <= 24; k++) {
-      var u = k / 24, m = 1 - u;
-      var x = m * m * v[0] + 2 * m * u * v[2] + u * u * v[4];
-      var y = m * m * v[1] + 2 * m * u * v[3] + u * u * v[5];
-      for (var i = 0; i < tb.length; i++) {
-        var q = tb[i];
-        if (x > q.l - 1 && x < q.r + 1 && y > q.t - 1 && y < q.b + 1) return true;
-      }
-    }
-    return false;
-  }
-
-  /* the nearest spot on this ledge where his whole box clears every word:
-     beside a text block if the ledge has room, otherwise just above or below it */
-  function clearSpot(x, y, w, h) {
-    var tb = textBoxes(), cands = [];
-    for (var i = 0; i < tb.length; i++) {
-      cands.push([tb[i].l - w - 6, y], [tb[i].r + 6, y], [x, tb[i].t - h - 6], [x, tb[i].b + 6]);
-    }
-    var best = null, bestD = 1e9;
-    for (var c = 0; c < cands.length; c++) {
-      var cx = clamp(Math.round(cands[c][0]), 2, window.innerWidth - w - 2);
-      var cy = clamp(Math.round(cands[c][1]), TOPMIN, window.innerHeight - BOTMAX);
-      if (hitsText(cx, cy, w, h)) continue;
-      var d = Math.abs(cx - x) + Math.abs(cy - y) * 1.4;
-      if (d < bestD) { bestD = d; best = [cx, cy]; }
-    }
-    return best;
-  }
-
   var obstacles = [], topSafe = 62;
   function scanObstacles() {
     obstacles = [];
@@ -3739,119 +3699,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return n;
   }
 
-  /* the words a phone has no room to dodge: only the headline, a paragraph, the
-     eyebrow, the buttons and a chip stop them. The portrait, the stat card and
-     the badge are his to sit on, so they never push his own bubble away. */
-  function sayHardRects() {
-    var out = [];
-    var ms = document.querySelectorAll('.hero h1, p, .eyebrow, .chip, .cta');
-    for (var i = 0; i < ms.length; i++) {
-      var el = ms[i];
-      if (el.closest && el.closest('.float, .badge3d, .pcard, .vcard, .shot, .fcard')) continue;
-      var r = el.getBoundingClientRect();
-      if (r.width < 20 || r.height < 6 || r.bottom < 0 || r.top > window.innerHeight) continue;
-      out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
-    }
-    return out;
-  }
-
-  /* the card labels are not copy, but words sitting under a bubble still read as
-     a bubble parked on something. They are the second tier: avoided whenever a
-     clear spot exists, tolerated only when there is nowhere else to stand. */
-  function sayLabelRects() {
-    var out = [];
-    var ms = document.querySelectorAll('.float, .badge3d, .fhud, .hint, .talkcap, .talkbtn');
-    for (var i = 0; i < ms.length; i++) {
-      var r = ms[i].getBoundingClientRect();
-      if (r.width < 16 || r.height < 6 || r.bottom < 0 || r.top > window.innerHeight) continue;
-      out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
-    }
-    return out;
-  }
-
-  /* At phone width the bubble goes against him - above his head first, then at
-     his shoulder - and only walks away when a real word is in the way. The old
-     scorer could pick a spot at the top of the hero, 540px from his face, which
-     reads as a bubble with nobody talking. */
-  function placeSayPhone(X, Y) {
-    var bw = say.offsetWidth || 138, bh = say.offsetHeight || 44;
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var curB = poseBox(P[cur]);
-    var hard = sayHardRects();
-    var labels = sayLabelRects();
-    function hitsIn(x, y, list) {
-      var n = 0;
-      for (var i = 0; i < list.length; i++) {
-        var w = Math.min(x + bw, list[i].r) - Math.max(x, list[i].l);
-        var h = Math.min(y + bh, list[i].b) - Math.max(y, list[i].t);
-        if (w > 0 && h > 0) n += w * h;
-      }
-      return n;
-    }
-    function hits(x, y) { return hitsIn(x, y, hard); }
-    function touchesWords(x, y) { return hitsIn(x, y, hard) + hitsIn(x, y, labels); }
-    var cand = [
-      [X + curB[0] - bw, Y - bh - 10],   /* above his head, flush with his box */
-      [X, Y - bh - 10],
-      [X + curB[0] / 2 - bw / 2, Y - bh - 10],
-      [X - bw - 8, Y + 6],               /* at his shoulder */
-      [X + curB[0] + 8, Y + 6],
-      [X - bw - 8, Y + curB[1] - bh],
-      [X + curB[0] + 8, Y + curB[1] - bh],
-      [X + curB[0] - bw, Y + curB[1] + 8]
-    ];
-    var best = null, bestDy = 1e9;
-    /* first choice: the open band straight above his head, where a pill touches
-       nothing at all - not the copy, not a card label. It reads as his words
-       floating over the page instead of a bubble parked on something. */
-    for (var g = 10; g <= 118 && !best; g += 6) {
-      var ys = Math.round(Y - bh - g);
-      if (ys < topSafe) break;
-      var xs = [X + curB[0] - bw, X + curB[0] / 2 - bw / 2, X];
-      for (var xi = 0; xi < xs.length; xi++) {
-        var xc = Math.round(clamp(xs[xi], 12, vw - bw - 12));
-        if (!touchesWords(xc, ys)) { best = [xc, ys]; break; }
-      }
-    }
-    /* then any spot beside him that still covers nothing at all */
-    for (var i = 0; i < cand.length && !best; i++) {
-      var x = Math.round(clamp(cand[i][0], 12, vw - bw - 12));
-      var y = Math.round(clamp(cand[i][1], topSafe, vh - bh - 12));
-      if (touchesWords(x, y)) continue;
-      var dy = Math.abs(y + bh - Y);
-      if (dy < bestDy) { bestDy = dy; best = [x, y]; }
-    }
-    /* then the old rule: a spot clear of the copy, cards allowed underneath */
-    if (!best) {
-      for (var j = 0; j < cand.length; j++) {
-        var x2 = Math.round(clamp(cand[j][0], 12, vw - bw - 12));
-        var y2 = Math.round(clamp(cand[j][1], topSafe, vh - bh - 12));
-        if (hits(x2, y2)) continue;
-        var dy2 = Math.abs(y2 + bh - Y);
-        if (dy2 < bestDy) { bestDy = dy2; best = [x2, y2]; }
-      }
-    }
-    if (!best) {
-      /* every close spot is against a word: walk outward from his face, nearest first */
-      for (var rad = 20; rad <= 260 && !best; rad += 20) {
-        for (var a = 0; a < 16 && !best; a++) {
-          var ax = X + curB[0] / 2 + Math.cos(a * Math.PI / 8) * rad * 1.6;
-          var ay = Y + curB[1] / 2 + Math.sin(a * Math.PI / 8) * rad;
-          var px = Math.round(clamp(ax - bw / 2, 12, vw - bw - 12));
-          var py = Math.round(clamp(ay - bh / 2, topSafe, vh - bh - 12));
-          if (!touchesWords(px, py)) best = [px, py];
-        }
-      }
-    }
-    if (!best) { sayPlaced = false; sayHide(); return; }
-    say.style.left = best[0] + 'px';
-    say.style.top = best[1] + 'px';
-    sayPlaced = true;
-  }
-
   function placeSay(X, Y) {
     if (!say) return;
-    if (window.innerWidth <= 720) { placeSayPhone(X, Y); return; }
     var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
     var vh = window.innerHeight, vw = window.innerWidth, y = window.pageYOffset;
     var p = perches[actIdx];
@@ -3862,13 +3711,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var up = Y - bh - 14, dn = Y + curB[1] + 12;
     var mid = X + curB[0] / 2 - bw / 2;
     var cand = [
-      /* against his own box first: beside his shoulder, then above his head */
-      [X - bw - 6, Y + 10], [X + curB[0] + 6, Y + 10], [mid, Y - bh - 8],
       [mid, up], [mid - bw * 0.6, up], [mid + bw * 0.6, up],
       [X - bw - 12, Y + 8], [X + curB[0] + 12, Y + 8],
       [mid, dn], [mid - bw * 0.5, dn], [mid + bw * 0.5, dn],
-      [mid, up - 44], [X - bw - 12, up + 40], [X + curB[0] + 12, up + 40],
-      [mid - bw * 0.6, dn + 40], [mid + bw * 0.6, dn + 40]
+      [mid, topSafe], [8, topSafe], [vw - bw - 8, topSafe],
+      [8, dn], [vw - bw - 8, dn], [8, vh - bh - 12], [vw - bw - 8, vh - bh - 12]
     ];
     /* the rail's counter and arrows are controls too, and the obstacle list is
        scanned once at load, when the work bar is off screen: read them live */
@@ -3887,33 +3734,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     /* any paragraph on screen is a hard stop for the bubble: a bubble over copy
        is worse than no bubble, so it waits instead of covering the sentence */
-    var pvAll = document.querySelectorAll('p, .eyebrow');
+    var pvAll = document.querySelectorAll('p');
     for (var pv = 0; pv < pvAll.length; pv++) {
       var pbr = pvAll[pv].getBoundingClientRect();
       if (pbr.width < 40 || pbr.height < 6 || pbr.bottom < 0 || pbr.top > vh) continue;
       live.push({ l: pbr.left, t: pbr.top, r: pbr.right, b: pbr.bottom });
     }
-    /* the portrait and the stat cards are his to sit on: at phone width the
-       words are allowed to touch them. The headline, a paragraph, the eyebrow,
-       the buttons and a chip are never covered. Only those are hard stops. */
-    var must = [];
-    var msel = document.querySelectorAll('.hero h1, p, .eyebrow, .chip, .cta');
-    for (var mi = 0; mi < msel.length; mi++) {
-      var mrect = msel[mi].getBoundingClientRect();
-      if (mrect.width < 20 || mrect.height < 6 || mrect.bottom < 0 || mrect.top > vh) continue;
-      must.push({ l: mrect.left, t: mrect.top, r: mrect.right, b: mrect.bottom });
-    }
     var best = null, bestCost = 1e9, bestFree = null, bestFreeCost = 1e9;
     for (var i = 0; i < cand.length; i++) {
       var cx = clamp(cand[i][0], 8, vw - bw - 8);
       var cy = clamp(cand[i][1], topSafe, vh - bh - 10);
-      var hardA = 0;
-      for (var mk = 0; mk < must.length; mk++) {
-        hardA += area(cx, cy, bw, bh, must[mk].l, must[mk].t, must[mk].r - must[mk].l, must[mk].b - must[mk].t);
-      }
+      var hardA = obsArea(cx, cy, bw, bh);            /* never over a control or a poster */
       var hardB = 0;
-      /* sitting on a poster or a card is allowed, so it is a nudge, not a wall */
-      var cost = hardA * 900 + obsArea(cx, cy, bw, bh) * 0.6;
+      var cost = hardA * 900;
       for (var li = 0; li < live.length; li++) {
         hardB += area(cx, cy, bw, bh, live[li].l, live[li].t, live[li].r - live[li].l, live[li].b - live[li].t);
       }
@@ -3927,7 +3760,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* a far spot that covers nothing still beats a near one that covers the copy:
          distance costs, but it no longer disqualifies a clear place to stand */
       var freeCost = cost + Math.max(0, dy - 90) * 60;
-      cost += (dy > 210 ? 1e9 : 0) + Math.max(0, dy - 90) * 60;
+      cost += (dy > 140 ? 1e9 : 0) + Math.max(0, dy - 90) * 60;
       if (cost < bestCost) { bestCost = cost; best = [cx, cy]; }
       /* a spot that touches nothing beats a nearer one that covers the counter */
       if (hardA === 0 && hardB === 0 && freeCost < bestFreeCost) { bestFreeCost = freeCost; bestFree = [cx, cy]; }
@@ -3989,7 +3822,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function pose(name) {
     if (!P[name] || name === cur) return;
     cur = name; idx = 0;
-    setFrame(cache[name][0].src);
+    cl.src = cache[name][0].src;
   }
 
   function playOnce(name, ms, after) {
@@ -4085,9 +3918,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       pose('descend');
       clRot = -LEAN.descend;
       var gf = handPt();
-      strandPath(strands[0], gf[0], gf[1], gf[0], -6, 0);
+      strandPath(strands[0], gf[0], gf[1], gf[0] + 12, 0, 0.02);
       showStrand(strands[0], true);
-      if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
       overhead = true;
       st = 'fly';
     }
@@ -4111,11 +3943,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       else if (moving) { pose('land'); clRot = 0; }
       else if (arrivedAt !== actIdx) { arrivedAt = actIdx; playOnce('land', 150, 'sit'); }
       else { pose('sit'); clRot = 0; }
-      if (!sayShown && lastSaid !== actIdx && arrivedAt === actIdx && !oncePose &&
-          (idleFor > SETTLE_AFTER || !spokeOnce)) { spokeOnce = true; settle(); }
+      if (!sayShown && lastSaid !== actIdx && idleFor > SETTLE_AFTER && arrivedAt === actIdx && !oncePose) settle();
       /* the web exists only while he is shooting it or riding it - never a leftover */
       if (sayShown && sayPose === 'explain') explain(now);
-      else if (!travel && !overhead && !holdUntil && strands[0].on) webClear();
+      else if (!travel && !overhead && strands[0].on) webClear();
+      if (sayShown) placeSay(posX, posY);
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
       if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); sayHide(); }
@@ -4125,9 +3957,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           pose('descend');
           clRot = -LEAN.descend;
           var g2 = handPt();
-          strandPath(strands[0], g2[0], g2[1], g2[0], -6, 0);
+          strandPath(strands[0], g2[0], g2[1], g2[0] + 16, -30, 0.02);
           showStrand(strands[0], true);
-          if (dCrossesText(strands[0].core.getAttribute('d'))) strands[0].g.style.opacity = '0.3';
           overhead = true;
         } else {
           if (overhead) { webClear(); overhead = false; }
@@ -4140,11 +3971,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       arrivedAt = -1;
       st = travel ? 'travel' : (moving ? 'travel' : 'sit');
     }
-    /* wherever he is - on a card, in the margin, hanging - the words follow him.
-       This used to run only on the attached path, so a line spoken before he moved
-       stayed where he used to be: the bubble at the top of the phone screen while
-       he sat at the bottom. */
-    if (sayShown) placeSay(posX, posY);
     if (!travel) pump();
     if (cl.classList) {
       if (attached && now - lastScrollAt > SIT_AFTER) cl.classList.add('idle');
@@ -4154,7 +3980,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (!reduce.matches && t - lastFrameAt > step && P[cur].n > 1) {
       lastFrameAt = t;
       idx = (idx + 1) % P[cur].n;
-      setFrame(cache[cur][idx].src);
+      cl.src = cache[cur][idx].src;
     }
     raf = requestAnimationFrame(frame);
   }
@@ -4234,7 +4060,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   sizeUp();
   collect(); collectText(); collectFaces();
-  setFrame(cache.sit[0].src);
+  cl.src = cache.sit[0].src;
   paint();
   lastScrollAt = nowMs() - 900;
   raf = requestAnimationFrame(frame);
@@ -4881,39 +4707,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   window.__sndClack = function () { oneShot('clack'); };
   window.__sndCut = function () { oneShot('cut'); };
 
-  /* the button was wired to a switch that was never built: it called
-     window.__toggleMute, which did not exist, so pressing it did nothing at all.
-     One switch now silences everything the page plays, and it remembers. */
-  var MUTE_KEY = 'osama-site-muted';
-  function isMuted() {
-    try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return false; }
-  }
-  window.__isMuted = isMuted;
-  var ambWasOn = false;
-  window.__setMuted = function (m) {
-    m = !!m;
-    snd.classList.toggle('muted', m);
-    snd.setAttribute('aria-pressed', m ? 'true' : 'false');
-    snd.setAttribute('aria-label', m ? 'الصوت مقفول' : 'الصوت');
-    if (m) {
-      /* what was playing is remembered, so unmuting puts it back instead of
-         leaving the page quieter than the visitor left it */
-      try { ambWasOn = !!on; } catch (e) { ambWasOn = false; }
-      if (window.__clipStop) window.__clipStop();
-      try { if (on) disable(); } catch (e) {}
-      snd.classList.remove('on');
-    } else {
-      if (window.__clipUnmute) window.__clipUnmute();
-      if (ambWasOn) { try { enable(); snd.classList.add('on'); } catch (e) {} }
-    }
-  };
-  window.__toggleMute = function () {
-    var m = !isMuted();
-    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch (e) {}
-    window.__setMuted(m);
-    return m;
-  };
-
   var snd = document.createElement('button');
   snd.type = 'button';
   snd.className = 'snd';
@@ -4955,6 +4748,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     lastScrollY = y;
   }, { passive: true });
 
+  snd.addEventListener('click', function () {
+    if (!on) {
+      var ok = enable();
+      if (!ok) { snd.style.display = 'none'; return; }
+      snd.classList.add('on');
+      snd.setAttribute('aria-pressed', 'true');
+    } else {
+      disable();
+      snd.classList.remove('on');
+      snd.setAttribute('aria-pressed', 'false');
+    }
+  });
 
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;

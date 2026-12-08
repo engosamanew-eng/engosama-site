@@ -6,7 +6,7 @@
  "format": "webp",
  "alpha": true,
  "exit": true,
- "layers": true,
+ "layers": false,
  "left_source": "osama_pixverse_left_clean-b172a031.mp4",
  "right_source": "osama_pixverse_right_clean-0387cb7e.mp4",
  "left": [

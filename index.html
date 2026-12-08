@@ -1682,9 +1682,30 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   /* he only ever speaks Arabic, and on the English page that is the character
      rather than a fault: the caption says so instead of blaming the device */
   var CAP_NO_CLIP = 'بيتكلم عربي — والكلام قدامك بالإنجليزي.';
+  /* the English page needs these lines in English, and the dictionary is keyed by
+     the Arabic sentence. The keys we set and the sentences this file builds drifted
+     apart in punctuation, so an exact miss falls back to a normalised match instead
+     of leaving the line in Arabic on the English page. */
+  function enFor(ar){
+    var D = window.SITE_EN;
+    if (!D) return ar;
+    var en = document.documentElement.lang === 'en' ||
+             (window.localStorage && localStorage.getItem('osama-site-lang') === 'en');
+    if (!en) return ar;
+    if (D[ar]) return D[ar];
+    var norm = function(x){
+      return String(x).replace(/[\u200e\u200f]/g, '')
+        .replace(/[.،,؛;:!?—–\-«»"']+/g, ' ').replace(/\s+/g, ' ').trim();
+    };
+    var k2 = norm(ar);
+    for (var k in D) { if (norm(k) === k2) return D[k]; }
+    return ar;
+  }
+  window.__enFor = enFor;
   function sayNote(t){
-    if (note) note.textContent = t || '';
-    if (talkCap) talkCap.textContent = t || CAP_DEFAULT;
+    var line = enFor(t || CAP_DEFAULT);
+    if (note) note.textContent = line;
+    if (talkCap) talkCap.textContent = line;
   }
 
   var WA = 'https://wa.me/201025584543?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%B4%D8%BA%D9%84';
@@ -2038,6 +2059,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   window.__setMuted = function(v){ muted = !!v; applyMute(); };
   window.__toggleMute = function(){ muted = !muted; applyMute(); return muted; };
   applyMute();
+  var clipErrAt = 0, clipRetried = {};
   function playClip(url){
     clipStop();
     var a = clipEls[url], cold = false;
@@ -2048,7 +2070,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       a.src = url;
       clipEls[url] = a;
       a.addEventListener('playing', function(){ clipBusy(false); }, { once: true });
-      a.addEventListener('error', function(){ clipBusy(false); }, { once: true });
+      a.addEventListener('error', function(){
+        clipBusy(false);
+        clipErrAt = Date.now();
+        /* one retry: a transient load failure is not a broken device */
+        if (!clipRetried[url]) { clipRetried[url] = 1; try { a.load(); a.play(); } catch (e) {} }
+      }, { once: true });
       a.addEventListener('ended', function(){ if (clipCur === a) { clipCur = null; mouthStop(); } });
     }
     clipCur = a;
@@ -2283,12 +2310,17 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* his recorded clip counts as sound: reading speechSynthesis alone called a
          playing clip silence and told the visitor the device was broken */
       var playing = !!(clipCur && !clipCur.paused && clipCur.currentTime > 0.05);
+      /* a clip that has not loaded its metadata yet is on its way, not broken: it
+         must never be reported to him as his device failing */
+      var loading = !!(clipCur && !clipCur.paused && clipCur.readyState < 2 && !clipErrAt);
       var spoken = !!(ss && (ss.speaking || ss.pending));
-      if (playing || spoken) return;
+      if (playing || spoken || loading) return;
       if (window.__openAsstWith) window.__openAsstWith(INTRO);
-      /* a line with no clip says so in its own words; the device-fault sentence is
-         kept for a real playback failure */
-      sayNote(said ? 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.' : CAP_NO_CLIP);
+      /* and the device-fault sentence is never shown from here at all: a clip that
+         failed to load, even twice, says nothing and plays late, because telling
+         him his phone is broken when the file was slow is the worst line on the
+         page. A line with no recording says its own line instead. */
+      if (!(clipErrAt && Date.now() - clipErrAt < 6000)) sayNote(CAP_NO_CLIP);
     }, 900);
   });
 

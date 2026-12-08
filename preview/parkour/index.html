@@ -1512,7 +1512,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     open(el, function(){
       box.className = 'mbox' + (ratio === '9/16' ? ' vert' : '');
       vid = document.createElement('video');
-      vid.src = src; vid.poster = poster; vid.controls = true; vid.playsInline = true;
+      var _ab = (window.SITE_ASSET_BASE || "");
+      vid.src = /^(https?:|\/|data:)/.test(src) ? src : _ab + src;
+      vid.poster = poster ? (/^(https?:|\/|data:)/.test(poster) ? poster : _ab + poster) : poster; vid.controls = true; vid.playsInline = true;
       vid.preload = 'auto'; vid.setAttribute('playsinline','');
       box.appendChild(vid);
       cap.innerHTML = '<b>' + title + '</b> · ' + tag;

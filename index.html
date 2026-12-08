@@ -2914,6 +2914,22 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         guard: guard
       });
     }
+    /* his own copy is a ledge too. A heading, an act label, the quote link and
+       the buttons are the parts a visitor actually reads, and the parkour needs
+       steps between the big section rules. Client cards, numbers, duration
+       badges, play badges and captions stay out: those are read as a set, not
+       stood on. */
+    var copyNodes = document.querySelectorAll('h2, h3, .ch-n, .shead, .btn, .cta a, .fcta');
+    for (var ci = 0; ci < copyNodes.length; ci++) {
+      var cnode = copyNodes[ci], cbb = cnode.getBoundingClientRect();
+      if (cbb.width < 110 || cbb.height < 14 || cbb.height > 220) continue;
+      perches.push({
+        node: cnode, copy: true,
+        top: cbb.top + window.pageYOffset, bottom: cbb.bottom + window.pageYOffset,
+        left: cbb.left + window.pageXOffset, right: cbb.right + window.pageXOffset,
+        guard: []
+      });
+    }
     /* at phone widths the cards are not perches the resolver may use: there is
        no x between the number and the duration badge. They are still real
        surfaces, so they go in as idle-only ledges that only the hop reaches.

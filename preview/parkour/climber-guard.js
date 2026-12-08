@@ -1572,7 +1572,7 @@
       }
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
-      if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); sayHide(); }
+      if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); if (!phoneAnchor()) sayHide(); }
       if (!oncePose) {
         if (moving) {
           /* off the cards he travels on his own line, hanging from above the viewport */

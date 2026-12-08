@@ -693,6 +693,10 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
   }
 .snd:not(.on) .snd-x{display:block}
 .snd.on .snd-off{display:none}
+/* muted is its own state: the cross, dimmed, whatever the UI-sound state is */
+.snd.muted{color:#8f8f9b;border-color:rgba(255,255,255,.14);background:rgba(12,12,17,.92)}
+.snd.muted .snd-off{display:none}
+.snd.muted .snd-x{display:block}
 
 /* ---------- 9. phone: the work gets room to be looked at ---------- */
 @media (max-width:600px){
@@ -2016,6 +2020,27 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
   function mouthAudioStop(){ cancelAnimationFrame(aRaf); mAudio = false; }
 
+  /* ---------- the sound toggle: mute for real ---------- */
+  var muted = false;
+  try { muted = localStorage.getItem('osama-site-muted') === '1'; } catch (e) {}
+  function applyMute(){
+    /* a muted page must not look like it is talking: the clip stops and the
+       mouth stops with it, and the control shows which way it is set */
+    if (muted) { try { clipStop(); } catch (e) {} }
+    var b = document.querySelector('.snd');
+    if (b) {
+      /* its own class, not 'on': that one belongs to the page's UI sounds and
+         the two meanings were fighting over the same icon */
+      b.classList.toggle('muted', muted);
+      b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      b.setAttribute('aria-label', muted ? 'الصوت مقفول' : 'الصوت');
+    }
+    try { localStorage.setItem('osama-site-muted', muted ? '1' : '0'); } catch (e) {}
+  }
+  window.__isMuted = function(){ return muted; };
+  window.__setMuted = function(v){ muted = !!v; applyMute(); };
+  window.__toggleMute = function(){ muted = !muted; applyMute(); return muted; };
+  applyMute();
   function playClip(url){
     clipStop();
     var a = clipEls[url], cold = false;
@@ -2032,6 +2057,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     clipCur = a;
     if (cold) clipBusy(true);
     try { a.currentTime = 0; } catch (e) {}   /* a second tap restarts, never layers */
+    /* muted: the words stay available as text, the sound and the mouth do not run */
+    if (muted) { clipCur = null; clipBusy(false); mouthAudioStop(); mouthStop(); return true; }
     mouthStart();
     mouthAudioStart(a);
     var pr = a.play();
@@ -4654,6 +4681,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       '<path class="snd-x" d="M16.5 9.5l4 5M20.5 9.5l-4 5"/>' +
     '</svg><span class="snd-lbl">الصوت</span>';
   body.appendChild(snd);
+  /* it looked like a control and did nothing: it now mutes every clip */
+  snd.addEventListener('click', function(){ if (window.__toggleMute) window.__toggleMute(); });
+  if (window.__isMuted) window.__setMuted(window.__isMuted());   /* the button is built after the state */
 
   /* phone width: dock it into the header next to the language chip */
   function dockSnd() {

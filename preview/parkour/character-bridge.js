@@ -324,6 +324,7 @@
       return;
     }
     global.__physEngine = engine;
+    global.__copyDbg = { rects: copyRects, painted: paintedRect, metrics: METRICS };
     global.addEventListener('resize', function () {
       var s2 = sizeFor(global.innerWidth);
       sz = s2;

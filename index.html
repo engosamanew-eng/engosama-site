@@ -2862,6 +2862,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var hDn = Math.max(0, (u[3] * ch - c) * ky);
     return { x: tx + u[0] * bw, y: edgeY - hUp, w: Math.max(12, (u[2] - u[0]) * bw), h: hUp + hDn };
   }
+  /* the silhouette inside the canvas box, for the states where he is not standing
+     on an edge and there is no ground line to measure from */
+  function bodyBox(p, bw, bh, boxX, boxY) {
+    var u = poseSolid(p);
+    if (!u) return { x: boxX, y: boxY, w: bw, h: bh };
+    return { x: boxX + u[0] * bw, y: boxY + u[1] * bh,
+             w: Math.max(12, (u[2] - u[0]) * bw), h: Math.max(12, (u[3] - u[1]) * bh) };
+  }
   /* where he rides when no perch qualifies: the same rule as the perches, so his
      body stays clear of words, badges and controls here too. Cached per scroll
      position, because this is the widest search on the page. */
@@ -2876,7 +2884,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var bxs = ax, bys = ay, best = 1e18;
     for (var yy = TOPMIN; yy <= vh - BOTMAX; yy += stepY) {
       for (var xx = 4; xx <= vw - bw - 4; xx += stepX) {
-        var sb = solidBox(pose, bw, bh, yy + bh, xx);
+        var sb = bodyBox(pose, bw, bh, xx, yy);
         var tv = textOverlap(sb.x, sb.y, sb.w, sb.h, y);
         var cv = ctrlOverlap(sb.x, sb.y, sb.w, sb.h, y);
         var bv = badgeOverlap(sb.x, sb.y, sb.w, sb.h, y);
@@ -3372,7 +3380,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
                 the resolver uses: words, badge, control, section intro */
              at: (function () {
                var ap = perches[actIdx], ae = ap ? ap.top - y : posY + bh;
-               var sb2 = solidBox(pp, bw, bh, ae, posX);
+               var sb2 = ap ? solidBox(pp, bw, bh, ae, posX) : bodyBox(pp, bw, bh, posX, posY);
                var sr2 = null;
                if (ap && ap.node && ap.node.getBoundingClientRect) {
                  var ab = ap.node.getBoundingClientRect();

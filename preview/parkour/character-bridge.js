@@ -305,9 +305,13 @@
               lastGood = { x: x, y: y, src: src };
               blocked = null;
             } else {
-              /* nothing clear anywhere: do not draw that pose */
+              /* nothing clear anywhere: do not draw that pose, and do not leave
+                 him parked where the page has since scrolled copy under him */
               blocked = f.state;
-              if (lastGood) { x = lastGood.x; y = lastGood.y; src = lastGood.src; }
+              var floorAnchor = { y: global.innerHeight, x0: 0, x1: global.innerWidth, kind: 'floor' };
+              var fb = clearSpot(floorAnchor, sz, SPRITES.SIT[0], lastGood ? lastGood.x : x, copy, f.face);
+              if (fb) { x = fb.x; y = fb.y; src = SPRITES.SIT[0]; }
+              else if (lastGood) { x = lastGood.x; y = lastGood.y; src = lastGood.src; }
               else { x = Math.max(0, Math.min(global.innerWidth - sz.w, Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)))); y = pp.y - sz.h; }
             }
           }

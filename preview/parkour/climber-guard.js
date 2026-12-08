@@ -183,6 +183,13 @@
      not from what was intended: his feet on an element edge, his box inside that
      edge's span, and the scale he is drawn at one the edge can hold. A clear run
      of empty space is not a perch. */
+  /* the rail is a hairline: a man lying flat across it reads as floating, so on the
+     rail he sits rather than lies. No artwork is redrawn. */
+  function railPerch() {
+    var p = perches[actIdx];
+    return !!(p && p.rail);
+  }
+
   function onRealEdge(x, y, w, h, sc) {
     var edges = edgePerches(w, h), feet = y + h, tol = 3, i;
     for (i = 0; i < edges.length; i++) {
@@ -193,11 +200,14 @@
       if (x + w * sc < from - 2 || x > to + 2) continue;
       return true;
     }
-    var sy = window.pageYOffset;
+    /* the perch list is a placement hint, not an edge: read the element's own rect */
     for (i = 0; i < perches.length; i++) {
       var pp = perches[i];
-      if (!pp || typeof pp.top !== 'number') continue;
-      if (Math.abs(feet - (pp.top - sy)) <= tol) return true;
+      if (!pp || !pp.node || !pp.node.getBoundingClientRect) continue;
+      var nb = pp.node.getBoundingClientRect();
+      if (Math.abs(feet - nb.top) > tol && Math.abs(feet - nb.bottom) > tol) continue;
+      if (x + w * sc < nb.left - 2 || x > nb.right + 2) continue;
+      return true;
     }
     return false;
   }
@@ -1609,8 +1619,8 @@
          a figure lying in mid-air reads as a broken still. Sleep is never removed:
          where there is no surface he sleeps sitting, and the rest of the ladder
          (rest, sit-relax, blanket) keeps its own timings either way. */
-      else if (idleFor > SLEEP_AT) { pose(lieOK() ? 'sleep' : 'sit'); wasAsleep = true; }
-      else if (idleFor > BLANKET_AT) { pose(lieOK() ? 'blanket' : 'sit'); }
+      else if (idleFor > SLEEP_AT) { pose((lieOK() && !railPerch()) ? 'sleep' : 'sit'); wasAsleep = true; }
+      else if (idleFor > BLANKET_AT) { pose((lieOK() && !railPerch()) ? 'blanket' : 'sitR'); }
       else if (idleFor > REST6) { pose(window.innerWidth >= 900 ? 'sitR' : 'sit'); }
       else if (sayShown) { if (sayPose) pose(sayPose); }
       else if (moving) { pose('land'); clRot = 0; }

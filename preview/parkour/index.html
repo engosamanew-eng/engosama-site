@@ -766,6 +766,19 @@ header{position:sticky;top:0;z-index:120;background:rgba(8,8,11,.94);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   transition:transform .26s cubic-bezier(.22,1,.36,1)}
 header.is-hidden{transform:none}
+
+/* The artwork lives inside #climberHit, and the guard writes an inline opacity
+   on that button for its patch highlight:  hit.style.opacity = String(op)
+   with op a timed fade. Any frame where op is 0 therefore erases the sprite,
+   because a parent at opacity 0 hides its children, and that is exactly what
+   happened at both widths on the preview: the button read opacity 0 from the
+   first frame and the character never painted, while the root happened to be
+   at 1. A button may be invisible to the eye; it must never be the parent that
+   hides the thing we want seen. Keep the button fully opaque (it has no
+   background of its own, so nothing shows) and let the highlight live on its
+   own layer. This overrides the guard's inline value because a stylesheet
+   !important beats a non-important inline declaration. */
+#climberHit{opacity:1!important}
 </style></head>
 <body>
 <div class="grain"></div>

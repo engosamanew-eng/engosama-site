@@ -1451,6 +1451,20 @@
     onceUntil = nowMs() + ms;
   }
 
+  /* the line has to match the section the visitor is looking at: at the hero the
+     works line was firing before anyone had reached the works. A section with no
+     line of its own gets the neutral stop line, never another section's line. */
+  function lineForSection() {
+    var els = document.elementsFromPoint ? document.elementsFromPoint(window.innerWidth / 2, window.innerHeight * 0.5) : [];
+    for (var i = 0; i < els.length; i++) {
+      var sec = els[i].closest ? els[i].closest('section') : null;
+      if (!sec) continue;
+      var id = sec.id || '';
+      if (id === 'top' || id === 'serv') return L.stop || null;
+      return null;   /* a section with its own line keeps the pool it has now */
+    }
+    return null;
+  }
   function settle() {
     var p = perches[actIdx];
     if (!p) return;
@@ -1458,6 +1472,8 @@
     var kind = kindOf(p), pool = POOL[kind] || POOL.work, n = said[kind]++;
     pose('explain');
     explain(nowMs());
+    var forced = lineForSection();
+    if (forced) { showLine(forced, 'explain'); return; }
     var pick = pool[n % pool.length];
     showLine(L[LINEKEY[pick]] || LINES[pick], 'explain');
   }

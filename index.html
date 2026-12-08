@@ -1668,7 +1668,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }, {threshold: .18, rootMargin: '0px 0px -10% 0px'});
     [].forEach.call(blocks, function(sec){ io.observe(sec); });
     /* safety: never leave a block hidden */
-    setTimeout(function(){ [].forEach.call(blocks, function(sec){ sec.classList.add('in'); }); }, 5000);
+    /* a block that is already on screen is never left hidden, even if the
+       observer never fires. Blocks further down keep their entrance for when
+       they arrive: a blanket timeout would hand every block its reveal after
+       a few seconds and nobody would ever see one. */
+    var pending = [].slice.call(blocks);
+    setInterval(function(){
+      for (var i = pending.length - 1; i >= 0; i--) {
+        var r = pending[i].getBoundingClientRect();
+        if (r.top < innerHeight * 0.95 && r.bottom > 0) {
+          pending[i].classList.add('in'); io.unobserve(pending[i]); pending.splice(i, 1);
+        }
+      }
+    }, 800);
     /* the language switch rewrites the headings, which drops the word spans:
        split them again so the stagger survives a language change */
     var langBtn = document.getElementById('langBtn');

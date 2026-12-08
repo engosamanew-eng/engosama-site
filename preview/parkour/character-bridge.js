@@ -147,7 +147,7 @@
   function copyRects() {
     var key = Math.round(global.scrollY) + 'x' + global.innerWidth + 'x' + global.innerHeight;
     var now = Date.now();
-    if (copyCache.key === key && now - copyCache.at < 400) return copyCache.rects;
+    if (copyCache.key === key && now - copyCache.at < 400) return copyCache.rects.concat(uiRects());
     var out = [], vh = global.innerHeight, vw = global.innerWidth;
     var els = document.querySelectorAll(COPY_SEL + ',div,span');
     for (var i = 0; i < els.length; i++) {
@@ -168,6 +168,27 @@
       out.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
     }
     copyCache = { key: key, at: now, rects: out };
+    return out.concat(uiRects());
+  }
+  /* fixed UI is not page copy and it does not scroll with the page: the sound
+     control sat still at the right edge while the card under him moved, so a
+     check made at placement time passed and the control arrived afterwards. It
+     gets its own no-go rect, read fresh every placement, with a 12px margin. */
+  var UI_SEL = 'button,a,[role=button],input,textarea,.snd,.asst';
+  function uiRects() {
+    var out = [], vh = global.innerHeight;
+    var els = document.querySelectorAll(UI_SEL);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.closest && el.closest('#physWrap,#climberHit,#climber')) continue;
+      var cs = global.getComputedStyle(el);
+      if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+      if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+      var b = el.getBoundingClientRect();
+      if (b.width < 8 || b.height < 8) continue;
+      if (b.bottom < -20 || b.top > vh + 20) continue;
+      out.push({ l: b.left - 12, t: b.top - 12, r: b.right + 12, b: b.bottom + 12, ui: true });
+    }
     return out;
   }
   function hitsCopy(rect, copy) {

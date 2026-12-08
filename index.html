@@ -3232,6 +3232,20 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           var dq2 = Math.abs(stq2 - line);
           if (dq2 < pickD) { pickD = dq2; pick = q2; }
         }
+        /* no card edge will take him: the rail will, and it is the one ledge
+           that is reliably on screen at this width. Without this the hop had
+           nothing it was allowed to land on and never fired. */
+        if (pick < 0) {
+          for (var q3 = 0; q3 < perches.length; q3++) {
+            var pr3 = perches[q3];
+            if (!pr3.rail) continue;
+            var st3 = pr3.top - y;
+            if (st3 < visMin + 20 || st3 > visMax - 20 || visX(pr3) < 0.85) continue;
+            var t3 = resolveTarget(q3, P.land);
+            if (!t3 || t3.badge > 0 || t3.text > 0) continue;
+            pick = q3; break;
+          }
+        }
         if (pick >= 0) { idleHome = pick; startTravel(pick); }
       }
       /* no ledge he can stand on is in view: he is never moved to an edge that
@@ -3774,6 +3788,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     /* the headline is the loudest thing on the page, so the bubble keeps a real
        gap above it. Measured at 390 it landed flush: bubble bottom 158, h1 top
        158, zero gap, and the first line read as pinched under it. */
+    /* the client-name band is content, not background: his words stay off it
+       the same way they stay off the headline */
+    var bandEl = document.querySelector('.marq');
+    if (bandEl) {
+      var bb = say.getBoundingClientRect(), mb = bandEl.getBoundingClientRect();
+      var bOver = Math.min(bb.right, mb.right) - Math.max(bb.left, mb.left);
+      if (bOver > 0 && bb.bottom > mb.top - 10 && bb.top - (bb.bottom - (mb.top - 10)) >= topSafe) {
+        var bUp = bb.bottom - (mb.top - 10);
+        best[1] -= bUp;
+        say.style.top = Math.round(best[1]) + 'px';
+      }
+    }
     var h1El = document.querySelector('.hero h1');
     if (h1El) {
       var sb = say.getBoundingClientRect(), hb = h1El.getBoundingClientRect();

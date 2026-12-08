@@ -2908,7 +2908,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function srcOf(name, i) {
     var p = P[name];
     var f = p.files ? p.files[i] : 'f' + pad(i + 1);
-    return 'img/climber-frames/' + p.dir + '/' + f + '.webp';
+    return '/engosama-site/img/climber-frames/' + p.dir + '/' + f + '.webp';
   }
 
   var cache = {};
@@ -4037,7 +4037,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var restTimer = 0, r6Timer = 0, r10Timer = 0;
 
   try {
-    fetch('img/climber-lines.json').then(function (r) { return r.ok ? r.json() : null; })
+    fetch('/engosama-site/img/climber-lines.json').then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { if (m) L = m; }).catch(function () {});
   } catch (e) {}
 
@@ -4241,7 +4241,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
      ({n, fps, c, files}) into img/climber-frames/<name>/ and it takes over */
   ['sleep', 'sit'].forEach(function (nm) {
     try {
-      fetch('img/climber-frames/' + nm + '/manifest.json').then(function (r) {
+      fetch('/engosama-site/img/climber-frames/' + nm + '/manifest.json').then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (m) { if (m) registerFrames(nm, m); }).catch(function () {});
     } catch (e) {}
@@ -4988,7 +4988,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   if (!lookEl || !lookImg || !stack) return;
   stack.appendChild(lookEl);                    /* paint above every turn layer */
 
-  var DIR = 'hero-frames/look/';
+  var DIR = '/engosama-site/hero-frames/look/';
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   /* warm the two entry frames, leave the rest to the browser */

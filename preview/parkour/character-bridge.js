@@ -296,9 +296,18 @@
         if (onPhone()) {
           var p = pinFor(sz);
           /* the pin holds his painted feet on the pin's own bottom line, not the
-             empty 20% of the frame */
+             empty 20% of the frame, and that line is raised above the site's own
+             controls: a pinned companion may pass over page copy, never over the
+             buttons a visitor has to press */
+          var pb = p.y + sz.h, ui = uiRects();
+          for (var q = 0; q < ui.length; q++) {
+            var u = ui[q];
+            if (u.r < p.x - 8 || u.l > p.x + sz.w + 8) continue;
+            if (u.b < 240) continue;
+            if (u.t < pb) pb = Math.min(pb, u.t - 4);
+          }
           x = p.x;
-          y = p.y + sz.h - paintedRect(src, 0, 0, sz).b;
+          y = pb - paintedRect(src, 0, 0, sz).b;
         }
         else {
           /* his painted feet are what meet the edge, and his painted body is what

@@ -229,7 +229,10 @@
     var prevBtn = root.querySelector('[data-wk-prev]');
     var nextBtn = root.querySelector('[data-wk-next]');
     var cards = [];
-    var activeIdx = -1;
+    /* activeIdx is the ONE source of truth for where the rail is: goTo sets it,
+       a manual scroll updates it, and the counter, the arrows and playback all
+       read it. scrollLeft is only how the browser is told to move. */
+    var activeIdx = 0, goTarget = null, goUntil = 0;
 
     /* ---- render: مسار واحد، كارت لكل عمل، والترتيب هو ترتيب الأقسام ----
        بيتنادى تاني لو الصفحة بدّلت لغتها (ar / en) من غير إعادة تحميل. */
@@ -328,8 +331,29 @@
       if (forced === 'arc' || forced === 'flat') return forced;
       return window.matchMedia('(min-width: 1024px)').matches && !reduced() ? 'arc' : 'flat';
     }
+    /* ---- arc end padding ------------------------------------------------
+       so that every index can sit under the middle of the rail. In arc mode
+       the reel is wider than the screen, so without this the first two cards
+       could never be centred: "next" at the start moved nothing while the
+       counter already said 02, and the last card stopped short of the middle.
+       The rail needs (clientWidth - cardWidth) / 2 of empty space at each end.
+       Flat mode already centres every card from its own padding, so it is
+       left exactly as it was. */
+    function padEnds() {
+      if (rail.getAttribute('data-wk-layout') !== 'arc' || !cards.length) {
+        rail.style.paddingInlineStart = '';
+        rail.style.paddingInlineEnd = '';
+        return;
+      }
+      var cw = rail.clientWidth || 0, w = cards[0].offsetWidth || 0;
+      if (!cw || !w) return;
+      var want = Math.max(0, (cw - w) / 2);
+      rail.style.paddingInlineStart = want.toFixed(1) + 'px';
+      rail.style.paddingInlineEnd = want.toFixed(1) + 'px';
+    }
     function applyLayout() {
       rail.setAttribute('data-wk-layout', pickLayout());
+      padEnds();
       paint();
     }
 
@@ -339,8 +363,6 @@
       ticking = false;
       var arc = rail.getAttribute('data-wk-layout') === 'arc';
       var maxS = Math.max(0, rail.scrollWidth - rail.clientWidth);
-      if (maxS > 0 && Math.abs(rail.scrollLeft) >= maxS - 2) return cards.length - 1;
-      if (maxS > 0 && Math.abs(rail.scrollLeft) <= 2) return 0;
       var box = rail.getBoundingClientRect();
       var mid = box.left + box.width / 2;
       var span = box.width / 2 || 1;
@@ -387,11 +409,14 @@
       }
       return centeredIndex();
     }
+    function curIdx() {
+      return (activeIdx >= 0 && activeIdx < cards.length) ? activeIdx : currentIndex();
+    }
     function readPosition() {
       var max = scrollable();
       var p = max ? scrolled() / max : 0;
       if (barEl) barEl.style.width = (12 + p * 88).toFixed(2) + '%';
-      var idx = currentIndex();
+      var idx = curIdx();
       /* the arc leaves a few pixels of padding at each end, so a ratio test
          never fired and both arrows stayed live past the ends of the reel */
       if (prevBtn) prevBtn.disabled = idx <= 0 || p <= .001;
@@ -429,11 +454,23 @@
 
     /* ---- go to a card ---- */
     function goTo(i) {
-      var c = cards[clamp(i, 0, cards.length - 1)];
+      var idx = clamp(Math.round(i), 0, cards.length - 1);
+      var c = cards[idx];
       if (!c) return;
-      /* scrollIntoView بيتعامل مع RTL صح، عكس حساب scrollLeft بإيدينا */
-      c.scrollIntoView({ inline: 'center', block: 'nearest',
-        behavior: reduced() ? 'auto' : 'smooth' });
+      activeIdx = idx;
+      /* scrollIntoView was fighting the arc: at desktop widths it snapped the
+         rail back to zero and the arrows looked dead. Move the rail by the
+         distance that centres this card, computed from live geometry, so it is
+         correct in RTL and with the arc's padding. */
+      var r = rail.getBoundingClientRect(), b = c.getBoundingClientRect();
+      var delta = (b.left + b.width / 2) - (r.left + r.width / 2);
+      var maxS = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      /* RTL rails scroll from 0 down to -maxS */
+      var target = Math.max(-maxS, Math.min(0, rail.scrollLeft + delta));
+      goTarget = target;
+      goUntil = performance.now() + 2500;
+      rail.scrollTo({ left: target, behavior: reduced() ? 'auto' : 'smooth' });
+      paint();
     }
 
     /* ---- معاينة: الكارت اللي في نص المسار هو اللي بيشتغل ------------------
@@ -538,18 +575,28 @@
     }
 
     /* ---- controls ---- */
-    if (prevBtn) prevBtn.addEventListener('click', function () { goTo(currentIndex() - 1); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { goTo(currentIndex() + 1); });
+    if (prevBtn) prevBtn.addEventListener('click', function () { goTo(curIdx() - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { goTo(curIdx() + 1); });
 
     rail.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       var rtl = getComputedStyle(root).direction === 'rtl';
       var back = rtl ? 'ArrowRight' : 'ArrowLeft';
       e.preventDefault();
-      goTo(currentIndex() + (e.key === back ? -1 : 1));
+      goTo(curIdx() + (e.key === back ? -1 : 1));
     });
 
     rail.addEventListener('scroll', function () {
+      /* a manual swipe or drag moves the index; a programmatic move owns it
+         until its animation settles, so the counter never flickers mid-flight */
+      if (goTarget !== null) {
+        /* the index owns the rail until the move lands, so a slow animation
+           cannot report the old card and pull the counter back */
+        if (Math.abs(rail.scrollLeft - goTarget) < 2 || performance.now() > goUntil) goTarget = null;
+      } else {
+        var ci = currentIndex();
+        if (ci !== activeIdx) { activeIdx = ci; requestPaint(); }
+      }
       requestPaint();
       if (hint && scrolled() > 40) hint.classList.add('is-off');
     }, { passive: true });

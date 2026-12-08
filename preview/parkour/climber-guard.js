@@ -153,30 +153,6 @@
     return best;
   }
 
-  /* is he actually standing on a real edge right now? Read from what is drawn,
-     not from what was intended: his feet on an edge, his box inside that edge's
-     span, and the scale he is drawn at one the edge can hold. */
-  function onRealEdge(x, y, w, h, sc) {
-    var edges = edgePerches(w, h), feet = y + h, tol = 3;
-    for (var i = 0; i < edges.length; i++) {
-      var e = edges[i];
-      if (Math.abs(feet - e.edge) > tol) continue;
-      if (e.s + 0.001 < sc) continue;
-      var from = Math.max(2, e.x), to = Math.min(window.innerWidth - 2, e.x2);
-      if (x + w * sc < from - 2 || x > to + 2) continue;
-      return true;
-    }
-    /* the hero's perches are controls and cards, not section edges: any edge the
-       guard itself treats as a perch counts, or he would vanish on arrival */
-    var sy = window.pageYOffset;
-    for (i = 0; i < perches.length; i++) {
-      var pp = perches[i];
-      if (!pp || typeof pp.top !== 'number') continue;
-      if (Math.abs(feet - (pp.top - sy)) <= tol) return true;
-    }
-    return false;
-  }
-
   function clearSpot(x, y, w, h) {
     if (!boxHitsText(x, y, w, h)) return x;
     var vw = window.innerWidth;
@@ -193,7 +169,7 @@
   var W = 92, H = 172, TOPMIN = 72, BOTMAX = 86;
   var fitScale = 1;   /* how much he shrinks to fit the perch he is on */
   /* the unit gate: pose, strand and bubble are one thing, on or off together */
-  var stageOn = false, perchOn = false;
+  var stageOn = false;
   /* he is the only way into the chat, so he has to read as a person at a glance:
      twice the old size on a phone, larger again on desktop */
   function sizeUp() {
@@ -814,25 +790,21 @@
     } else {
       drawX = clearX;
     }
-    /* ONE condition for the unit. He is on stage only while he stands on a real
-       edge, is drawn, and his whole box sits inside the usable band; the bubble
-       needs the perch itself. Nothing renders without him: a bubble with no
-       speaker under it reads as a rendering bug, which is worse than no bubble. */
+    /* ONE condition for the unit: he is drawn and his box is inside the usable
+       band, or nothing of his renders at all. When no perch takes him the guard
+       already stops drawing him; the bubble and the strand follow that same
+       switch, because a bubble with no speaker under it reads as a bug. */
     var bandTop = topLimit(), bandBot = window.innerHeight;
     var gateX = travel ? posX : drawX, gateY = travel ? posY : drawY;
-    var gateFeet = gateY + bh;
-    perchOn = !travel && isAttached && drawOp > 0 && fitScale > 0
-      && gateFeet >= bandTop && gateFeet <= bandBot + 1
-      && (gateY + bh * (1 - fitScale)) >= bandTop - 1
-      && onRealEdge(gateX, gateY, bw, bh, fitScale);
-    stageOn = perchOn || (travel && drawOp > 0 && gateFeet >= bandTop && gateY <= bandBot);
+    stageOn = drawOp > 0 && gateY >= bandTop - 1 && gateY + bh <= bandBot + 1
+              && gateX + bw > 0 && gateX < window.innerWidth;
     if (!stageOn) {
       drawOp = 0;
       if (sayShown) sayHide();
       if (strands[0] && strands[0].on) webClear();
     }
     lastDrawOp = drawOp;
-    window.__climberGuard = { stage: stageOn, perch: perchOn, boxes: textBoxes.length, pos: [Math.round(drawX), Math.round(drawY), bw, bh],
+    window.__climberGuard = { stage: !!stageOn, boxes: textBoxes.length, pos: [Math.round(drawX), Math.round(drawY), bw, bh],
                               moved: (drawX !== posX || drawY !== posY), hidden: drawOp === 0,
                               hits: boxHitsText(drawX, drawY, bw, bh) };
     hit.style.width = bw + 'px';
@@ -862,7 +834,7 @@
     /* the ledge is drawn only while a lying frame is on a section edge, sized to
        his body and sitting exactly under it */
     if (ledgeEl) {
-      var lying = !travel && (cur === 'sleep' || cur === 'blanket') && onSectionLedge() && perchOn;
+      var lying = !travel && (cur === 'sleep' || cur === 'blanket') && onSectionLedge() && stageOn;
       if (lying) {
         var lw = Math.round(bw * 0.92);
         ledgeEl.style.width = lw + 'px';
@@ -1468,8 +1440,8 @@
 
   function showLine(text, poseName) {
     if (!say || !text) return;
-    /* the bubble needs the speaker: no perch, no line */
-    if (!perchOn) return;
+    /* the bubble needs the speaker: nothing drawn, no line */
+    if (!stageOn) return;
     scanObstacles();
     sayPose = poseName || null;
     say.textContent = text;

@@ -95,7 +95,9 @@
       wrap.appendChild(im);
     });
     document.body.appendChild(wrap);
-    document.documentElement.classList.add('phys-on');
+    /* the guard's figure is hidden only once the engine has actually drawn a frame:
+       if the engine never starts, the guard's character stays on the stage */
+    var started = false;
 
     var last = { src: null, prevSrc: null };
     var engine = new global.CharacterEngine({
@@ -134,6 +136,7 @@
         var flip = f.face < 0 ? 'scaleX(-1)' : 'none';
         b.style.transform = flip;
         a.style.transform = flip;
+        if (!started) { started = true; document.documentElement.classList.add('phys-on'); }
         global.__phys = {
           state: f.state, prevState: f.prevState, blend: Math.round(f.blend * 100) / 100,
           pos: [x, y], size: [sz.w, sz.h], face: f.face, gaze: f.gaze, rot: f.rot,
@@ -141,7 +144,11 @@
         };
       }
     });
-    engine.mount();
+    try { engine.mount(); } catch (e) {
+      document.documentElement.classList.remove('phys-on');
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      return;
+    }
     global.__physEngine = engine;
     global.addEventListener('resize', function () {
       var s2 = sizeFor(global.innerWidth);

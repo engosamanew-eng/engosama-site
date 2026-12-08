@@ -272,6 +272,8 @@
   .asst-voice{font-family:inherit;font-size:11px;font-weight:800;color:#C8FF3D;background:rgba(200,255,61,.1);
     border:1px solid rgba(200,255,61,.35);border-radius:999px;padding:4px 9px;cursor:pointer;margin-inline-start:auto}
   .asst-voice:active{transform:scale(.96)}
+  /* the tap acknowledges itself while a clip is still coming over the wire */
+  .voice-loading{opacity:.55}
   @keyframes asstPulse{0%,100%{opacity:1}50%{opacity:.35}}
   .asst{visibility:hidden;position:fixed;z-index:181;inset-inline-end:18px;bottom:18px;width:min(92vw,372px);max-height:min(78vh,560px);
     display:flex;flex-direction:column;background:#0C0C11;border:1px solid rgba(255,255,255,.14);border-radius:20px;
@@ -1894,7 +1896,71 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     window.addEventListener(t, unlockSpeech, { once: true, passive: true });
   });
 
+  /* ---------- the recorded voice: the only voice on this page ----------
+     A line either has one of the twenty-two clips or it has no audio at all and
+     keeps its text bubble. Nothing here reaches the system speech engine. */
+  var clipEls = {}, clipCur = null, clipClick = null;
+  function clipUrl(text){ var M = window.SITE_VOICE || {}; return M[(text || '').trim()] || null; }
+  function clipBusy(on, el){
+    var b = el || clipClick;
+    if (!b || !b.classList) return;
+    if (on) b.classList.add('voice-loading'); else b.classList.remove('voice-loading');
+  }
+  /* the control that was tapped shows it is working until sound actually starts,
+     because a button that does nothing for 400ms reads as broken */
+  document.addEventListener('pointerdown', function(ev){
+    var t = ev.target;
+    clipClick = (t && t.closest) ? (t.closest('button,a,.chip,[role="button"],#climberHit') || t) : t;
+  }, true);
+  function clipStop(){
+    if (clipCur) { try { clipCur.pause(); clipCur.currentTime = 0; } catch (e) {} clipCur = null; }
+    mouthStop(); clipBusy(false);
+  }
+  function playClip(url){
+    clipStop();
+    var a = clipEls[url], cold = false;
+    if (!a) {
+      cold = true;
+      a = new Audio();
+      a.preload = 'auto';
+      a.src = url;
+      clipEls[url] = a;
+      a.addEventListener('playing', function(){ clipBusy(false); }, { once: true });
+      a.addEventListener('error', function(){ clipBusy(false); }, { once: true });
+      a.addEventListener('ended', function(){ if (clipCur === a) { clipCur = null; mouthStop(); } });
+    }
+    clipCur = a;
+    if (cold) clipBusy(true);
+    try { a.currentTime = 0; } catch (e) {}   /* a second tap restarts, never layers */
+    mouthStart();
+    var pr = a.play();
+    if (pr && pr.catch) pr.catch(function(){ mouthStop(); clipBusy(false); });
+    return true;
+  }
+  /* prefetch exactly one clip, the greeting, and only after the page is idle */
+  window.addEventListener('load', function(){
+    var M = window.SITE_VOICE || {}, k = Object.keys(M)[0];
+    if (!k) return;
+    var a = new Audio();
+    a.preload = 'auto';
+    a.src = M[k];
+    clipEls[M[k]] = a;
+  });
+  window.__say = function(text){ return speak(text); };
+  window.__clipState = function(){
+    return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
+                       currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;
+  };
+
   function speak(text, enText){
+    var curl = clipUrl(text);
+    if (curl) return playClip(curl);
+    /* not one of the twenty-two: the text bubble appears and no audio plays. The
+       previous line stops too, so an old clip never talks over a new bubble */
+    clipStop();
+    return false;
+  }
+  function speakSystemUnused(text, enText){
     if (!speechOK || !window.speechSynthesis) return false;
     if (!voice) { pickVoice(); }
     /* Android Chrome often hands over an empty voice list on the first tap and
@@ -2648,13 +2714,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
           }
           gsib = gsib.previousElementSibling; gsteps++;
         }
-        var ownP = nodes[i].querySelector('p');
-        if (ownP) {
-          var ob = ownP.getBoundingClientRect();
-          if (ob.width >= 60 && ob.height >= 8) {
-            guard.push({ l: ob.left + window.pageXOffset, t: ob.top + window.pageYOffset,
-                         r: ob.right + window.pageXOffset, b: ob.bottom + window.pageYOffset });
-          }
+        /* the eyebrow is not unreadable copy, but a label sliced by a leg reads as
+           a rendering fault: he is fully in front of it or fully beside it */
+        var ownSel = nodes[i].querySelectorAll('p, .eyebrow, .shead, [class*="eyebrow"]');
+        for (var oi = 0; oi < ownSel.length && oi < 4; oi++) {
+          var ob = ownSel[oi].getBoundingClientRect();
+          if (ob.width < 40 || ob.height < 6) continue;
+          guard.push({ l: ob.left + window.pageXOffset, t: ob.top + window.pageYOffset,
+                       r: ob.right + window.pageXOffset, b: ob.bottom + window.pageYOffset });
         }
       }
       perches.push({
@@ -4384,6 +4451,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
 </script>
 <script src="work-links.js"></script>
+<script src="voice/clips.js"></script>
 <script src="i18n/copy-en.js"></script>
 <script src="i18n/lang.js"></script>
 

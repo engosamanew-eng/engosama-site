@@ -51,14 +51,19 @@
     return any ? { l: minL, r: maxR } : null;
   }
 
-  function perches() {
-    var out = [], vh = global.innerHeight;
+  function perches(sz) {
+    var out = [], vh = global.innerHeight, vw = global.innerWidth;
+    var need = (sz ? sz.w : 118) + 8;
     var els = document.querySelectorAll(CARD_SEL);
     for (var i = 0; i < els.length; i++) {
       var b = els[i].getBoundingClientRect();
       if (b.width < 60 || b.height < 40) continue;
       if (b.top < 4 || b.top > vh - 8) continue;
-      out.push({ y: b.top, x0: b.left, x1: b.right, kind: 'card' });
+      /* only the part of the edge that is actually on screen is an edge: a card
+         half scrolled off the left side used to park him at x=-202 */
+      var x0 = Math.max(b.left, 0), x1 = Math.min(b.right, vw);
+      if (x1 - x0 < need) continue;
+      out.push({ y: b.top, x0: x0, x1: x1, kind: 'card' });
     }
     /* the rail is a container, not a drawn thing: its box runs past its last card
        and its top is 26px above the cards themselves, so it is not a perch. Only
@@ -69,7 +74,7 @@
   /* the edge he stands on: the nearest one to the middle of the screen that is
      drawn under him, otherwise the bottom of the viewport */
   function perchFor(sz) {
-    var list = perches(), vh = global.innerHeight, mid = vh * 0.55, best = null, bestD = 1e9;
+    var list = perches(sz), vh = global.innerHeight, mid = vh * 0.55, best = null, bestD = 1e9;
     for (var i = 0; i < list.length; i++) {
       var p = list[i];
       if (p.x1 - p.x0 < sz.w + 8) continue;          /* too short to hold him */
@@ -188,7 +193,7 @@
     return null;
   }
   function safeSpot(sz, src, wantX, wantY, copy) {
-    var list = perches(), vh = global.innerHeight, mid = vh * 0.55;
+    var list = perches(sz), vh = global.innerHeight, mid = vh * 0.55;
     list.sort(function (a, b) {
       var da = Math.abs(a.y - wantY) + Math.abs(a.y - mid) * 0.25;
       var db = Math.abs(b.y - wantY) + Math.abs(b.y - mid) * 0.25;
@@ -238,7 +243,13 @@
       },
       onFrame: function (f) {
         var x = f.x, y = f.y;
-        if (onPhone()) { var p = pinFor(sz); x = p.x; y = p.y; }
+        if (onPhone()) {
+          var p = pinFor(sz);
+          /* the pin holds his painted feet on the pin's own bottom line, not the
+             empty 20% of the frame */
+          x = p.x;
+          y = p.y + sz.h - paintedRect(src, 0, 0, sz).b;
+        }
         else {
           /* his painted feet are what meet the edge, and his painted body is what
              stays off the words: a box that touches is not the same as boots that

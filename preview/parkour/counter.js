@@ -21,6 +21,7 @@
     if (!box || !num) return;
     num.textContent = String(n);
     box.hidden = false;
+    box.style.display = '';
     done('ok');
   }
 
@@ -42,25 +43,44 @@
     try { ctl = new AbortController(); } catch (e) { ctl = null; }
     if (ctl) timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, TIMEOUT);
 
-    var req;
-    try {
-      req = fetch(url, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' });
-    } catch (e) { done('fail'); return; }
+    /* a race, not only the abort signal: if the fetch ignores the signal the page
+       still stops waiting, and the number simply never appears */
+    var guard = new Promise(function (_, reject) {
+      setTimeout(function () { var e = new Error('slow'); e.name = 'TimeoutError'; reject(e); }, TIMEOUT);
+    });
 
-    req.then(function (r) {
-      if (!r || !r.ok) throw new Error('status');
+    function get(u) {
+      return fetch(u, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' });
+    }
+    function asNumber(r) {
+      if (!r || !r.ok) { var e = new Error('status'); e.name = 'HttpError'; throw e; }
       return r.json();
-    }).then(function (j) {
+    }
+    var req;
+    try { req = get(url); } catch (e) { done('fail'); return; }
+
+    Promise.race([req.then(asNumber), guard]).then(function (j) {
       if (timer) clearTimeout(timer);
       /* the API answers {value: <number>}. Anything else is junk and is ignored:
-         a string, a null, a NaN, a negative, or an absurd number. */
+         a string, a null, a NaN, a negative, or an absurd number. A key that has
+         never been hit answers "Key not found", so the first visit creates it. */
       var v = j && typeof j === 'object' ? j.value : null;
-      if (typeof v !== 'number' || !isFinite(v) || v < 0 || v > 1e9) { done('bad'); return; }
+      if (typeof v !== 'number' || !isFinite(v) || v < 0 || v > 1e9) {
+        if (!bump && j && j.error) {
+          Promise.race([get(API + 'hit/' + NS + '/' + KEY).then(asNumber), guard]).then(function (j2) {
+            var v2 = j2 && typeof j2 === 'object' ? j2.value : null;
+            if (typeof v2 !== 'number' || !isFinite(v2) || v2 < 0 || v2 > 1e9) { done('bad'); return; }
+            show(Math.floor(v2));
+          }).catch(function () { done('bad'); });
+          return;
+        }
+        done('bad'); return;
+      }
       if (bump) markCounted();
       show(Math.floor(v));
     }).catch(function (err) {
       if (timer) clearTimeout(timer);
-      done(err && err.name === 'AbortError' ? 'timeout' : 'fail');
+      done(err && (err.name === 'AbortError' || err.name === 'TimeoutError') ? 'timeout' : 'fail');
     });
   }
 

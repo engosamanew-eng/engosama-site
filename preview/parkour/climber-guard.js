@@ -1616,7 +1616,8 @@
     say.style.visibility = 'hidden';
     say.style.opacity = '0';
     var paS = stageOn ? null : phoneAnchor();
-    if (pin) placeSayPhone(pin);
+    var pinS = phonePin();
+    if (pinS) placeSayPhone(pinS);
     else if (paS) placeSayPhone(paS); else placeSay(posX, posY);
     /* if no spot cleared the copy, the bubble stays hidden: showing it at the old
        position would put it straight back over the sentence */

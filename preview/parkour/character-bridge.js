@@ -293,7 +293,14 @@
         global.__phys = {
           state: f.state, prevState: f.prevState, blend: Math.round(f.blend * 100) / 100,
           pos: [x, y], size: [sz.w, sz.h], face: f.face, gaze: f.gaze, rot: f.rot,
-          src: f.src, drawn: src, blocked: blocked, pin: onPhone()
+          src: f.src, drawn: src, blocked: blocked, pin: onPhone(),
+          dbg: {
+            pp: pp ? [Math.round(pp.x0), Math.round(pp.y), Math.round(pp.x1)] : null,
+            mSrc: !!(METRICS[key(f.src)]), mAlt: !!(METRICS[key(SPRITES.SIT[0])]),
+            keys: Object.keys(METRICS).length,
+            pbAlt: METRICS[key(SPRITES.SIT[0])] ? Math.round(paintedRect(SPRITES.SIT[0], 0, 0, sz).b) : -1,
+            hit: !!(pp && METRICS[key(src)] && hitsCopy(paintedRect(src, x, y, sz), copyRects()))
+          }
         };
       }
     });

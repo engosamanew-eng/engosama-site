@@ -122,8 +122,10 @@
         if (edge > vh - BOTMAX) continue;
         /* he scales to fit the perch he is on, down to a floor of 0.75; an edge
            that cannot hold him even at the floor is not a perch at all */
-        var s = Math.min(1, (edge - top) / h);
-        if (s < 0.6) continue;
+        /* ONE SIZE. He is never scaled to fit a space: an edge holds him whole
+           at his own size or it is not a perch for him. */
+        var s = 1;
+        if (edge - top < h) continue;
         out.push({ x: b.left, x2: b.right, y: edge - h, edge: edge, s: s, rail: isRail });
       }
     }
@@ -142,7 +144,7 @@
          scale the height allows, step down to the floor, and use the first that
          has a clear run for his box; below the floor the edge is not a perch. */
       var hit = null, useS = 0, cy = 0;
-      for (var sc = e.s; sc >= 0.6 - 1e-6; sc -= 0.02) {
+      for (var sc = 1; sc >= 1 - 1e-6; sc -= 0.02) {   /* one size only */
         var sw2 = Math.round(w * sc), sh2 = Math.round(h * sc), cy2 = e.edge - sh2;
         var to2 = Math.min(window.innerWidth - 2 - sw2, e.x2 - sw2);
         if (to2 < from) continue;

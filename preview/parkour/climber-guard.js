@@ -1302,6 +1302,18 @@
     if (b.bottom < 60 || b.top > window.innerHeight - 40) return null;
     return { x: b.left, y: b.top, w: b.width, h: b.height };
   }
+  /* the portrait is the speaker on a phone: the bubble sits on the portrait, at
+     its lower edge, and needs no clear strip of page to live in */
+  function placeSayPhone(pa) {
+    if (!say) return;
+    var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var px = clamp(pa.x + pa.w / 2 - bw / 2, 8, vw - bw - 8);
+    var py = clamp(pa.y + pa.h - bh - 18, topSafe, vh - bh - 10);
+    say.style.left = Math.round(px) + 'px';
+    say.style.top = Math.round(py) + 'px';
+    sayPlaced = true;
+  }
   function placeSay(X, Y) {
     if (!say) return;
     var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
@@ -1490,7 +1502,8 @@
     say.textContent = text;
     say.style.visibility = 'hidden';
     say.style.opacity = '0';
-    placeSay(posX, posY);
+    var paS = stageOn ? null : phoneAnchor();
+    if (paS) placeSayPhone(paS); else placeSay(posX, posY);
     /* if no spot cleared the copy, the bubble stays hidden: showing it at the old
        position would put it straight back over the sentence */
     if (!sayPlaced) { return; }
@@ -1555,8 +1568,7 @@
       else if (!travel && !overhead && strands[0].on) webClear();
       if (sayShown) {
         var pa2 = stageOn ? null : phoneAnchor();
-        if (pa2) placeSay(pa2.x + (pa2.w - poseBox(P[cur])[0]) / 2, pa2.y - 6);
-        else placeSay(posX, posY);
+        if (pa2) placeSayPhone(pa2); else placeSay(posX, posY);
       }
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {

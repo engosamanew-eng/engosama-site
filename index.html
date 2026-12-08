@@ -2319,10 +2319,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var tag = ((el && el.getAttribute('data-tag')) || '').replace(/<[^>]*>/g, '');
     if (!title) return;
     var T = window.__t || function (x) { return x; };
+    /* the caption names the piece, but only the sentence on its own has a
+       recording, so that is what is spoken: the composed line never matches the
+       clip key and the card used to open in silence */
+    var said = T('الفكرة والتنفيذ مني: من السكريبت للأنيميشن للنسخة الجاهزة للنشر. لو عايز حاجة زيها، كلّمني على واتساب.');
     var line = (document.documentElement.lang === 'en' ? '"' : '«') + T(title) + (document.documentElement.lang === 'en' ? '"' : '»') + (tag ? ' — ' + T(tag) : '') +
-      '. ' + T('الفكرة والتنفيذ مني: من السكريبت للأنيميشن للنسخة الجاهزة للنشر. لو عايز حاجة زيها، كلّمني على واتساب.');
+      '. ' + said;
     hintEl.textContent = line;
-    if (unlocked || opened) speak(line, 'A piece from my portfolio: the idea and the execution are mine, from the script to the finished video. If you want something similar, message me on WhatsApp.');
+    if (unlocked || opened) speak(said, 'A piece from my portfolio: the idea and the execution are mine, from the script to the finished video. If you want something similar, message me on WhatsApp.');
   };
 
   /* optional mic: only shown when the browser can actually do it */

@@ -93,10 +93,14 @@
     scrollTrigger:{trigger:'#scroller', start:'top top', end:'bottom bottom', scrub: reduce ? true : 1, invalidateOnRefresh:true}});
   function state(name){
     var s = STATES[name];
+    /* on a phone the camera orbits him instead of turning away from him: it swings
+       round the subject at the radius this aspect needs, and looks at him every
+       frame, so the move is still a camera move and he can never leave the frame */
+    var th = s.r[1];
     tl.to(camera.position, {
-      x:function(){ return narrow() ? 0 : s.p[0]; },
-      y:function(){ return narrow() ? 0 : s.p[1]; },
-      z:function(){ return narrow() ? Math.max(s.p[2], fitZ(s.fov)) : s.p[2]; }
+      x:function(){ return narrow() ? Math.sin(th) * Math.max(s.p[2], fitZ(s.fov)) : s.p[0]; },
+      y:function(){ return narrow() ? s.p[1] * 0.6 : s.p[1]; },
+      z:function(){ return narrow() ? Math.cos(th) * Math.max(s.p[2], fitZ(s.fov)) : s.p[2]; }
     });
     tl.to(camera.rotation, {x:s.r[0], y:s.r[1], z:s.r[2]}, '<');
     tl.to(camera, {fov:s.fov, onUpdate:function(){ camera.updateProjectionMatrix(); }}, '<');
@@ -134,6 +138,7 @@
     if (!fpsT) fpsT = t;
     fpsN++;
     if (t - fpsT > 500) { fpsEl.textContent = Math.round(fpsN * 1000 / (t - fpsT)); fpsN = 0; fpsT = t; }
+    if (narrow()) camera.lookAt(him.position.x, him.position.y + 0.25, him.position.z);
     renderer.render(scene, camera);
     label();
     requestAnimationFrame(frame);

@@ -826,7 +826,11 @@
        they move with him as one unit. */
     /* every pose that stands or sits keeps the edge: a pose change must not lift
        him off the rail while a visitor is reading */
-    if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land' || cur === 'sleep')) {
+    var pin = phonePin();
+    if (pin) {
+      /* one spot, one size, no perch search and no scaling */
+      tx = pin.x; ty = pin.y; fitScale = 1;
+    } else if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land' || cur === 'sleep')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
       if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; lastPerch = { x: tx, y: ty, s: fitScale, rail: !!(snapE && snapE.rail) }; }
       else if (lastPerch) { tx = lastPerch.x; ty = lastPerch.y; fitScale = lastPerch.s; }
@@ -847,8 +851,12 @@
        list of where the words used to be, and the cut then misses them */
     if (Date.now() - textBoxesAt > 400 || (Date.now() - lastScrollAt) < 400) collectTextBoxes();
     var drawX = posX, drawY = posY, drawOp = op;
-    var clearX = clearSpot(posX, posY, bw, bh);
-    if (clearX === null) {
+    /* the pin is a place, not a search: nothing shifts him off it and nothing
+       fades him out of it */
+    var clearX = pin ? posX : clearSpot(posX, posY, bw, bh);
+    if (pin) {
+      drawX = posX; drawY = posY;
+    } else if (clearX === null) {
       /* his ledge is covered end to end: he takes the nearest ledge that is not,
          so he keeps standing on something real instead of lying on the words */
       var alt = clearPerch(curPose, bw, bh, posX, posY);
@@ -871,11 +879,11 @@
     var gateTop = gateY + bh * (1 - (fitScale || 1));
     stageOn = drawOp > 0 && gateTop >= bandTop - 1 && gateY + bh <= bandBot + 1
               && gateX + bw > 0 && gateX < window.innerWidth
-              && onRealEdge(gateX, gateY, bw, bh, fitScale || 1);
+              && (!!pin || onRealEdge(gateX, gateY, bw, bh, fitScale || 1));
     if (!stageOn) {
       drawOp = 0;
       /* the portrait speaks on a phone: the bubble stays even though he is not drawn */
-      if (!phoneAnchor()) {
+      if (!pin && !phoneAnchor()) {
         if (sayShown) sayHide();
         if (strands[0] && strands[0].on) webClear();
       }
@@ -1034,6 +1042,9 @@
   function showStrand(s, on) {
     /* a strand cut back to a stub points at nothing: better no web than a web over words */
     if (on && !stageOn) { on = false; }
+    /* no painted box, no origin: a strand from a box that is not there is a strand
+       from empty air */
+    if (on && !paintedBox()) { on = false; }
     if (on && typeof s.cutKeep === 'number' && s.cutKeep < 0.35) { on = false; s.blocked = true; } else if (on) { s.blocked = false; }
     if (s === strands[0]) { window.__strandOn = on; window.__strandCut = s.cutKeep; }
     if (!on && holeEl && s === strands[0]) holeEl.setAttribute('width', 0);
@@ -1045,7 +1056,9 @@
      a line of words. A target only counts if the line from his hand reaches it
      without crossing copy. */
   function legalTarget() {
-    var hp = handPt(), hx = hp[0], hy = hp[1];
+    var hp = handPt();
+    if (!hp) return null;
+    var hx = hp[0], hy = hp[1];
     var cands = document.querySelectorAll('.vcard, .pcard, .frame, .shot, .wcard, .wcard-frame, #heroPoster, .portrait, .lookHead');
     var best = null, bestD = 1e9;
     for (var i = 0; i < cands.length; i++) {
@@ -1063,10 +1076,28 @@
     }
     return best;
   }
+  /* the box he is actually painted in, read live on the frame the strand draws.
+     A stored position is where he used to be, and a strand that starts there starts
+     in empty air, which is worse than no strand at all. */
+  function paintedBox() {
+    if (!cl || !cl.getBoundingClientRect) return null;
+    var cs = window.getComputedStyle ? window.getComputedStyle(cl) : null;
+    if (cs && (cs.visibility === 'hidden' || cs.display === 'none')) return null;
+    if (cs && parseFloat(cs.opacity || '1') < 0.06) return null;
+    var r = cl.getBoundingClientRect();
+    if (!r || r.width < 24 || r.height < 40) return null;
+    return r;
+  }
+  /* a point given in his own pose space, mapped onto the box he is painted in */
+  function ptFromPose(px, py) {
+    var r = paintedBox();
+    if (!r) return null;
+    return [r.left + (px / W) * r.width, r.top + (py / H) * r.height];
+  }
   function handPt() {
-    if (P[cur] && P[cur].ref === 'grip') return [posX + W * GRIP.x, posY + H * GRIP.y];
+    if (P[cur] && P[cur].ref === 'grip') return ptFromPose(W * GRIP.x, H * GRIP.y);
     var t = tipPt(facing);
-    return [posX + t[0], posY + t[1]];
+    return ptFromPose(t[0], t[1]);
   }
 
   /* ---------- travel: shoot the strand, then swing on it to the next perch ---------- */
@@ -1143,7 +1174,8 @@
       var SHOOT = 160, SWING = 470, SETTLE = 150;
       if (t < SHOOT) {
         var kk = t / SHOOT, hp = handPt();
-        strandPath(strands[0], hp[0], hp[1], hp[0] + (ax - hp[0]) * kk, hp[1] + (ay - hp[1]) * kk, 0.04);
+        if (hp) strandPath(strands[0], hp[0], hp[1], hp[0] + (ax - hp[0]) * kk, hp[1] + (ay - hp[1]) * kk, 0.04);
+        else showStrand(strands[0], false);
         return true;
       }
       k = clamp((t - SHOOT) / SWING, 0, 1);
@@ -1220,7 +1252,9 @@
     if (actIdx === 0) {
       /* the hero: one strand from his feet to the portrait, nothing across his face */
       var PB3 = poseBox(P[cur]);
-      var fx = posX + PB3[0] * 0.5, fy = posY + PB3[1] * 0.97;
+      var o3 = ptFromPose(PB3[0] * 0.5, PB3[1] * 0.97);
+      if (!o3) { showStrand(strands[0], false); return; }
+      var fx = o3[0], fy = o3[1];
       var tx0 = cl2 + cw * 0.5, ty0 = edgeY + Math.min(20, chh * 0.04);
       if (LT) { tx0 = LT.x; ty0 = LT.y; }
       var wasOn = strands[0].on;
@@ -1235,7 +1269,9 @@
     }
     if (p.node && p.node.tagName === 'SECTION') {
       var PBh = poseBox(P[cur]);
-      var hhx = posX + PBh[0] * 0.9, hhy = posY + PBh[1] * 0.3;
+      var oh = ptFromPose(PBh[0] * 0.9, PBh[1] * 0.3);
+      if (!oh) { showStrand(strands[0], false); return; }
+      var hhx = oh[0], hhy = oh[1];
       var hd = p.node.querySelector('h2, h3');
       var hr = hd ? hd.getBoundingClientRect() : null;
       var htx, hty;
@@ -1270,7 +1306,8 @@
     }
     var PB2 = poseBox(P[cur]);
     var hp = (P[cur].ref === 'grip') ? handPt()
-           : [posX + PB2[0] * 0.93, posY + PB2[1] * 0.25];
+           : ptFromPose(PB2[0] * 0.93, PB2[1] * 0.25);
+    if (!hp) { for (var qq = 0; qq < 3; qq++) showStrand(strands[qq], false); return; }
     var pts = [[0.18, 0.34], [0.55, 0.22], [0.84, 0.5]];
     for (var i = 0; i < 3; i++) {
       var s = strands[i];
@@ -1338,6 +1375,17 @@
     return n;
   }
 
+  /* ---------- the phone pin ----------
+     On a phone there is no legal perch: he stands at one spot at one size, and the
+     body and the line both read their place from this one function. Nothing else
+     may place him or his line there. */
+  function onPhone() { return window.innerWidth <= 600; }
+  function phonePin() {
+    if (!onPhone()) return null;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    /* clear of the mic and send row, which sit at the bottom right on a phone */
+    return { x: Math.max(8, vw - W - 12), y: Math.max(TOPMIN, vh - 96 - H), w: W, h: H };
+  }
   /* on a phone he has no ledge, so the portrait speaks for him: the bubble
      anchors to the portrait instead of floating with nobody under it */
   function phoneAnchor() {
@@ -1356,7 +1404,8 @@
     var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
     var vw = window.innerWidth, vh = window.innerHeight;
     var px = clamp(pa.x + pa.w / 2 - bw / 2, 8, vw - bw - 8);
-    var py = clamp(pa.y + pa.h - bh - 18, topSafe, vh - bh - 10);
+    /* above his head, travelling with him, never on the portrait */
+    var py = clamp(pa.y - bh - 8, topSafe, vh - bh - 10);
     say.style.left = Math.round(px) + 'px';
     say.style.top = Math.round(py) + 'px';
     sayPlaced = true;
@@ -1560,14 +1609,15 @@
   function showLine(text, poseName) {
     if (!say || !text) return;
     /* the bubble needs a speaker: him, or the portrait on a phone */
-    if (!stageOn && !phoneAnchor()) return;
+    if (!stageOn && !phoneAnchor() && !onPhone()) return;
     scanObstacles();
     sayPose = poseName || null;
     say.textContent = text;
     say.style.visibility = 'hidden';
     say.style.opacity = '0';
     var paS = stageOn ? null : phoneAnchor();
-    if (paS) placeSayPhone(paS); else placeSay(posX, posY);
+    if (pin) placeSayPhone(pin);
+    else if (paS) placeSayPhone(paS); else placeSay(posX, posY);
     /* if no spot cleared the copy, the bubble stays hidden: showing it at the old
        position would put it straight back over the sentence */
     if (!sayPlaced) { return; }
@@ -1584,7 +1634,7 @@
     var now = nowMs();
     /* a throw inside paint must not kill the loop and leave him frozen mid-page */
     try { paint(); } catch (eP) {}
-    if (!travel && wantAtt && wantIdx >= 0 && wantIdx !== lastAtt && lastAtt !== -2) {
+    if (!onPhone() && !travel && wantAtt && wantIdx >= 0 && wantIdx !== lastAtt && lastAtt !== -2) {
       startTravel(wantIdx);
     }
     if (travel) {
@@ -1597,13 +1647,13 @@
     var moving = (now - lastScrollAt) < MOVING_AFTER;
     var idleFor = now - lastScrollAt;
     if (travel) { st = 'travel'; }
-    else if (now - fastAt < 260 && vel > FLY_OFF) {
+    else if (!onPhone() && now - fastAt < 260 && vel > FLY_OFF) {
       /* too fast to land: he lets go of the perch and rides the page */
       pose('descend');
       clRot = -LEAN.descend;
       var gf = handPt();
-      strandPath(strands[0], gf[0], gf[1], gf[0] + 12, 0, 0.02);
-      showStrand(strands[0], true);
+      if (gf) { strandPath(strands[0], gf[0], gf[1], gf[0] + 12, 0, 0.02); showStrand(strands[0], true); }
+      else showStrand(strands[0], false);
       overhead = true;
       st = 'fly';
     }
@@ -1632,20 +1682,27 @@
       if (sayShown && sayPose === 'explain') explain(now);
       else if (!travel && !overhead && strands[0].on) webClear();
       if (sayShown) {
+        var pin2 = phonePin();
         var pa2 = stageOn ? null : phoneAnchor();
-        if (pa2) placeSayPhone(pa2); else placeSay(posX, posY);
+        if (pin2) placeSayPhone(pin2);
+        else if (pa2) placeSayPhone(pa2); else placeSay(posX, posY);
       }
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
-      if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); if (!phoneAnchor()) sayHide(); }
-      if (!oncePose) {
+      if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); if (!onPhone() && !phoneAnchor()) sayHide(); }
+      if (onPhone()) {
+        /* pinned: the page moving past him does not move him or drop his line */
+        pose(idleFor > REST6 ? 'sitR' : 'sit');
+        clRot = 0;
+        if (sayShown) placeSayPhone(phonePin());
+      } else if (!oncePose) {
         if (moving) {
           /* off the cards he travels on his own line, hanging from above the viewport */
           pose('descend');
           clRot = -LEAN.descend;
           var g2 = handPt();
-          strandPath(strands[0], g2[0], g2[1], g2[0] + 16, -30, 0.02);
-          showStrand(strands[0], true);
+          if (g2) { strandPath(strands[0], g2[0], g2[1], g2[0] + 16, -30, 0.02); showStrand(strands[0], true); }
+          else showStrand(strands[0], false);
           overhead = true;
         } else {
           if (overhead) { webClear(); overhead = false; }

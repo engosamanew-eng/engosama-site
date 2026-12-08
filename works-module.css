@@ -1,0 +1,358 @@
+/* ==========================================================================
+   works-module.css — قسم الأعمال / Selected Work
+   Scoped under .wk so it can be dropped into index.html without touching
+   any other rule. Falls back to the site's own tokens.
+   ========================================================================== */
+
+.wk {
+  --wk-bg: var(--bg, #08080B);
+  --wk-panel: var(--panel, #0F0F14);
+  --wk-line: var(--line, rgba(255, 255, 255, .10));
+  --wk-txt: var(--txt, #F4F4F6);
+  --wk-muted: var(--muted, #8C8C97);
+  --wk-lime: var(--lime, #C8FF3D);
+  --wk-r: var(--r, 22px);
+  --wk-pad: 40px;
+  position: relative;
+}
+
+@media (max-width: 900px) {
+  .wk { --wk-pad: 20px; }
+}
+
+/* ---------- header: سطر تعريفي صغير بس، من غير عنوان كبير ---------- */
+.wk .wk-head { margin: 0 0 16px; }
+.wk .wk-intro {
+  margin: 0;
+  max-width: 430px;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--wk-muted);
+}
+
+/* ---------- index bar: counter + progress + arrows ---------- */
+.wk .wk-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+
+.wk .wk-count {
+  font-size: 12px;
+  color: var(--wk-muted);
+  letter-spacing: .16em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk .wk-count [data-wk-now] { color: var(--wk-txt); }
+.wk .wk-count i { font-style: normal; opacity: .45; margin: 0 4px; }
+
+.wk .wk-track {
+  position: relative;
+  flex: 1;
+  height: 1px;
+  background: var(--wk-line);
+  overflow: hidden;
+}
+.wk .wk-track span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 12%;
+  background: var(--wk-lime);
+  transition: width .18s linear;
+}
+
+.wk .wk-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--wk-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wk-txt);
+  cursor: pointer;
+  transition: border-color .25s, background .25s, opacity .25s;
+}
+.wk .wk-nav:hover { border-color: rgba(200, 255, 61, .5); background: rgba(255, 255, 255, .03); }
+.wk .wk-nav:disabled { opacity: .3; cursor: default; }
+.wk .wk-nav:focus-visible { outline: 2px solid var(--wk-lime); outline-offset: 2px; }
+.wk .wk-nav svg { width: 14px; height: 14px; }
+
+@media (max-width: 720px) {
+  .wk .wk-nav { display: none; }
+}
+
+/* ---------- rail ---------- */
+.wk .wk-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* snapping is off: with the arc's transforms the browser snapped every
+     programmatic move straight back and the rail arrows did nothing */
+  scroll-snap-type: none;
+  scroll-padding-inline: var(--wk-pad);
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 10px var(--wk-pad) 30px;
+  margin-inline: calc(-1 * var(--wk-pad));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.wk .wk-rail::-webkit-scrollbar { display: none; }
+
+/* arc mode: only on wide screens, and only when the module allows it */
+@media (min-width: 1024px) {
+  .wk .wk-rail[data-wk-layout="arc"] {
+    perspective: 1500px;
+    perspective-origin: 50% 45%;
+    padding-block: 26px 44px;
+  }
+  .wk .wk-rail[data-wk-layout="arc"] .wcard {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+}
+
+/* ---------- card ---------- */
+.wk .wcard {
+  position: relative;
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  display: block;
+  padding: 0;
+  border: 1px solid var(--wk-line);
+  border-radius: 18px;
+  background: var(--wk-panel);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow: hidden;
+  cursor: pointer;
+  transform-origin: 50% 50%;
+  transition: border-color .3s, box-shadow .3s, transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+/* حجم واحد لكل الكروت: إيقاع ثابت، والعين تقرا الشغل مش التخطيط */
+.wk .wcard { width: clamp(240px, 68vw, 278px); }
+@media (min-width: 1024px) {
+  .wk .wcard { width: clamp(236px, 20vw, 292px); }
+}
+.wk .wcard.hide { display: none; }   /* يستخدمها فلتر الهيرو لو اشتغل على الكروت */
+.wk .wcard:hover { border-color: rgba(200, 255, 61, .42); }
+.wk .wcard:focus-visible { outline: 2px solid var(--wk-lime); outline-offset: 3px; }
+
+/* poster frame: 9:16 للريلز، 16:9 للفيلم */
+.wk .wcard-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  background: #0B0B10;
+  overflow: hidden;
+}
+.wk .wcard-frame img,
+.wk .wcard-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wk .wcard-frame img {
+  opacity: 0;
+  transition: opacity .25s ease, transform .7s cubic-bezier(.22, 1, .36, 1);
+}
+.wk .wcard-frame img.is-painted { opacity: 1; }
+.wk .wcard:hover .wcard-frame img { transform: scale(1.035); }
+.wk .wcard-frame video {
+  opacity: 0;
+  transition: opacity .45s ease;
+  pointer-events: none;
+}
+.wk .wcard.is-playing .wcard-frame video { opacity: 1; }
+
+/* soft bottom fade so the meta row never fights a bright poster */
+.wk .wcard-frame::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(to top, rgba(8, 8, 11, .72), rgba(8, 8, 11, 0));
+  pointer-events: none;
+}
+
+/* index number — present, never louder than the work */
+.wk .wcard-num {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 14px;
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .92);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .55);
+  pointer-events: none;
+}
+
+.wk .wcard-dur {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  font-size: 10px;
+  letter-spacing: .08em;
+  color: #E6E6EE;
+  background: rgba(8, 8, 11, .72);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 6px;
+  padding: 2px 7px;
+  pointer-events: none;
+}
+
+/* play affordance: reads as a video, not a photo */
+.wk .wcard-play {
+  position: absolute;
+  inset-inline-start: 14px;
+  bottom: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--wk-lime);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 24px -10px rgba(200, 255, 61, .85);
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.wk .wcard-play::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-inline-end: 9px solid #08080B;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  transform: translateX(-1px);
+}
+[dir="rtl"] .wk .wcard-play::after { transform: translateX(1px) scaleX(-1); }
+/* الاتجاه اللاتيني: المثلث بيشاور لقدام (يمين) زي أي بلاير. العربي بيفضل زي ما هو. */
+[dir="ltr"] .wk .wcard-play::after { transform: translateX(1px) scaleX(-1); }
+/* نفس الحكاية لأسهم التنقل: في اللاتيني السابق بيشاور شمال والتالي يمين */
+[dir="ltr"] .wk .wk-nav[data-wk-prev] svg,
+[dir="ltr"] .wk .wk-nav[data-wk-next] svg { transform: scaleX(-1); }
+.wk .wcard:hover .wcard-play { transform: scale(1.06); }
+
+/* meta row */
+.wk .wcard-meta {
+  display: block;
+  padding: 13px 15px 15px;
+  border-top: 1px solid var(--wk-line);
+}
+.wk .wcard-meta b {
+  display: block;
+  unicode-bidi: isolate;
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  line-height: 1.35;
+}
+.wk .wcard-meta i {
+  display: block;
+  unicode-bidi: isolate;
+  font-size: 11.5px;
+  font-style: normal;
+  color: var(--wk-muted);
+  line-height: 1.5;
+}
+/* النسخة الإنجليزية: صفحة الموقع بتقلب البودي لـ Space Grotesk، فالعناوين والتصنيفات بتقلب معاها.
+   العيلة بس — الحجم والوزن والتراكينج وارتفاع السطر زي ما هم، عشان المسار ميتحركش مع تغيير اللغة. */
+.wk .wcard-meta b:lang(en),
+.wk .wcard-meta i:lang(en) {
+  font-family: 'Space Grotesk', 'Cairo', system-ui, sans-serif;
+}
+
+/* ---------- drag / swipe hint ---------- */
+.wk .wk-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--wk-muted);
+  transition: opacity .4s ease;
+}
+.wk .wk-hint.is-off { opacity: 0; }
+.wk .wk-hint svg { width: 13px; height: 13px; }
+@media (min-width: 1024px) { .wk .wk-hint { display: none; } }
+
+/* ---------- built-in player (standalone demo only) ---------- */
+.wk-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 4, 6, .92);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+.wk-lightbox.on { opacity: 1; pointer-events: auto; }
+.wk-lightbox-box {
+  position: relative;
+  width: min(100%, 1020px);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transform: scale(.97);
+  transition: transform .3s cubic-bezier(.16, 1, .3, 1);
+}
+.wk-lightbox.on .wk-lightbox-box { transform: scale(1); }
+.wk-lightbox video {
+  width: 100%;
+  max-height: 74vh;
+  border-radius: 16px;
+  background: #000;
+  border: 1px solid var(--line, rgba(255, 255, 255, .1));
+}
+.wk-lightbox-cap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #E6E6EE;
+}
+.wk-lightbox-cap i { font-style: normal; color: #8C8C97; font-size: 11.5px; }
+.wk-lightbox-x {
+  position: absolute;
+  top: -44px;
+  inset-inline-end: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* ---------- motion preferences ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .wk .wk-rail { scroll-behavior: auto; }
+  .wk .wcard,
+  .wk .wcard-frame img,
+  .wk .wcard-play { transition: none !important; }
+  .wk .wcard-frame video { display: none; }
+}

@@ -3684,6 +3684,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       say.style.top = Math.round(best[1] + dy2) + 'px';
       best[0] += dx; best[1] += dy2;
     }
+    /* the headline is the loudest thing on the page, so the bubble keeps a real
+       gap above it. Measured at 390 it landed flush: bubble bottom 158, h1 top
+       158, zero gap, and the first line read as pinched under it. */
+    var h1El = document.querySelector('.hero h1');
+    if (h1El) {
+      var sb = say.getBoundingClientRect(), hb = h1El.getBoundingClientRect();
+      var hOver = Math.min(sb.right, hb.right) - Math.max(sb.left, hb.left);
+      if (hOver > 0 && hb.top - sb.bottom < 16 && sb.top - (16 - (hb.top - sb.bottom)) >= topSafe) {
+        var up = 16 - (hb.top - sb.bottom);
+        best[1] -= up;
+        say.style.top = Math.round(best[1]) + 'px';
+      }
+    }
     sayPlaced = true;
   }
 

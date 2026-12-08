@@ -2967,7 +2967,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
          so their top edge is a clean line at phone width too. Without them the
          certificates section is a stretch of page with no ledge in it at all and
          he floats through the whole gallery */
-      ? 'section, .shots .shot'
+      ? 'section, .shots .shot, .frame'
       : '.vcard, .pcard, .frame, .shot';
     var nodes = document.querySelectorAll(sel);
     /* a section rule with a card row right under it is not a ledge at this
@@ -3239,6 +3239,23 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       texts.push({ t: b.top + window.pageYOffset, b: b.bottom + window.pageYOffset,
                    l: b.left + window.pageXOffset, r: b.right + window.pageXOffset });
     }
+    /* every other word a visitor can read. A label inside a card that is not in
+       the list above (the hero stat cards, for one) still counts: his legs over
+       "2026" is his legs over a word, whatever element carries it. */
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var seen = {}, tn;
+    while ((tn = walker.nextNode())) {
+      if (!tn.nodeValue || !tn.nodeValue.trim()) continue;
+      var pe = tn.parentElement;
+      if (!pe) continue;
+      var b2 = pe.getBoundingClientRect();
+      if (b2.width < 8 || b2.height < 6) continue;
+      var key = Math.round(b2.left) + ',' + Math.round(b2.top) + ',' + Math.round(b2.right) + ',' + Math.round(b2.bottom);
+      if (seen[key]) continue;
+      seen[key] = 1;
+      texts.push({ t: b2.top + window.pageYOffset, b: b2.bottom + window.pageYOffset,
+                   l: b2.left + window.pageXOffset, r: b2.right + window.pageXOffset });
+    }
   }
 
   /* the ledge he stands on is not something he covers: its own rect is skipped */
@@ -3407,7 +3424,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var y = window.pageYOffset, vh = window.innerHeight;
     var line = Math.round(vh * 0.42);
     var visMin = 44, visMax = vh - 60;
-    var tx = 0, ty = 0, op = 1, isAttached = false, ai = -1;
+    var tx = 0, ty = 0, op = 1, isAttached = false, ai = -1, belowFold = false;
 
     /* how much of this edge is on screen horizontally */
     function visX(p) {
@@ -3471,35 +3488,29 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       facing = nearLeft ? 'R' : 'L';
       tx = tgt.x; ty = tgt.y;
     } else if (rx !== null) {
-      /* nothing the resolver may stand on is in view. If he has been still long
-         enough and a card edge is genuinely on screen, he hops to it himself:
-         leave the margin, land on the edge, settle, and the resting ladder runs
-         there. A hop, not a teleport, so the same move serves the parkour work. */
-      if (idleHome < 0 && !travel && !sayShown && window.innerWidth < 720
-          && nowMs() - lastScrollAt > 3500) {
-        /* the search is the whole screen, not the band: the band was just found
-           empty, so a search inside it could only ever come back empty again.
-           Any edge a visitor can see is a place he may land, as long as it is
-           clear of words and badges. */
-        var pick = -1, pickD = 1e9;
-        for (var q2 = 0; q2 < perches.length; q2++) {
-          var pq = perches[q2];
-          var stq2 = pq.top - y;
-          if (stq2 < 24 || stq2 > vh - 24) continue;
-          if (stq2 >= visMin && stq2 <= visMax) continue;
-          if (visX(pq) < 0.85) continue;
-          var tq2 = resolveTarget(q2, P.land);
-          if (!tq2) continue;
-          var dq2 = Math.abs(stq2 - line);
-          if (dq2 < pickD) { pickD = dq2; pick = q2; }
-        }
-        if (pick >= 0) { idleHome = pick; startTravel(pick); }
+      /* nothing the resolver may stand on is in view, and he is never left
+         airborne in view: he stands on the nearest real edge anywhere on the
+         screen, and if there is truly none he goes below the fold. Floating in
+         front of the hero is worse than being absent. */
+      var edgePick = -1, edgeD = 1e9, edgeT = null;
+      for (var ep = 0; ep < perches.length; ep++) {
+        var pq = perches[ep], est = pq.top - y;
+        if (est < 8 || est > vh - 8) continue;
+        if (visX(pq) < 0.6) continue;
+        var et = resolveTarget(ep, curPose);
+        if (!et) continue;
+        var ed = Math.abs(est - line);
+        if (ed < edgeD) { edgeD = ed; edgePick = ep; edgeT = et; }
       }
-      /* no ledge he can stand on is in view: he is never moved to an edge that
-         is off screen. He stays where he is and only slides as far as it takes
-         to keep off a badge or a control that scrolls under him */
-      var ms = marginSpot(bw, bh, curPose, y);
-      tx = ms.x; ty = ms.y; op = 1;
+      if (edgePick >= 0) {
+        idleHome = edgePick; isAttached = true; ai = edgePick;
+        tx = edgeT.x; ty = edgeT.y;
+        if (!travel && (lastAtt !== edgePick || Math.abs(edgeT.x - posX) > 30)) startTravel(edgePick);
+      } else {
+        belowFold = true;
+        tx = clamp(posX, 4, window.innerWidth - bw - 4);
+        ty = vh + 40;
+      }
     } else {
       var a = -1, b = -1;
       for (var k2 = 0; k2 < perches.length; k2++) {
@@ -3538,7 +3549,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
 
     tx = clamp(tx, 2, window.innerWidth - bw - 2);
-    ty = clamp(ty, TOPMIN, vh - BOTMAX);
+    /* below the fold is a real destination: it must not be clamped back on screen */
+    if (!belowFold) ty = clamp(ty, TOPMIN, vh - BOTMAX);
 
     wantX = tx; wantY = ty; wantAtt = isAttached; wantIdx = ai;
     if (!travel) {

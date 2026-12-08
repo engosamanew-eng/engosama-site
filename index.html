@@ -2973,8 +2973,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
          so their top edge is a clean line at phone width too. Without them the
          certificates section is a stretch of page with no ledge in it at all and
          he floats through the whole gallery */
-      ? 'section, .shots .shot, .frame'
-      : '.vcard, .pcard, .frame, .shot';
+      ? 'section, .shots .shot'
+      /* the portrait fills its frame, so the frame's top edge is his hairline: a
+         landing there reads as a man standing on his own head, not on a ledge */
+      : '.vcard, .pcard, .shot';
     var nodes = document.querySelectorAll(sel);
     /* a section rule with a card row right under it is not a ledge at this
        width: his body lands on the number and the duration badge, and no x

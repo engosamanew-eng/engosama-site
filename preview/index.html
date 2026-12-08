@@ -511,7 +511,13 @@
        fold at 390x664, so the card is square and the head is cropped to the top
        of it: the character fills the card instead of shrinking into it */
     .frame{max-width:100%;aspect-ratio:1/1;transform:none}
-    .flayer img{object-fit:cover;object-position:50% 19%}
+    /* on a phone the text column dissolves into the hero grid so the portrait can
+       come before the chips: the card is then the last thing above the fold with a
+       designed band of sky over it, which is where the character stands */
+    .hero .wrap > div:first-child{display:contents}
+    .stage{order:5;margin-top:96px}
+    .chips{order:6;margin-top:20px}
+    .flayer img{object-fit:cover;object-position:50% 26%}
     .f1{top:auto;bottom:74px;right:8px}
     .f2{left:8px;bottom:6px}
     .f1{right:10px;top:10px;transform:none}
@@ -3167,6 +3173,9 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
             left: pfb.left + window.pageXOffset, right: pfb.right + window.pageXOffset,
             guard: []
           });
+          /* it sits below the reading line, so the band rule would skip it: as the
+             idle edge it is held for as long as its top is on screen */
+          idleHome = perches.length - 1;
         }
       }
     }

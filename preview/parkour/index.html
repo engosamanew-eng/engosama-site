@@ -255,6 +255,11 @@
     font-size:11.5px;line-height:1.55;font-weight:600;box-shadow:0 16px 34px -20px #000;
     opacity:0;visibility:hidden;transition:opacity .22s var(--ease-soft);pointer-events:none;
     direction:rtl;text-align:start}
+  @media (max-width:720px){
+    /* a phone has no room for a 172px bubble beside him: a compact two-line pill
+       fits against his box, which is what keeps the words with the speaker */
+    #climberSay{max-width:138px;font-size:10.5px;line-height:1.45;padding:6px 9px;border-radius:10px}
+  }
   @media(prefers-reduced-motion:reduce){#climber.idle{animation:none}}
 
   /* marquee */
@@ -3705,8 +3710,79 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return n;
   }
 
+  /* the words a phone has no room to dodge: only the headline, a paragraph, the
+     eyebrow, the buttons and a chip stop them. The portrait, the stat card and
+     the badge are his to sit on, so they never push his own bubble away. */
+  function sayHardRects() {
+    var out = [];
+    var ms = document.querySelectorAll('.hero h1, p, .eyebrow, .chip, .cta');
+    for (var i = 0; i < ms.length; i++) {
+      var el = ms[i];
+      if (el.closest && el.closest('.float, .badge3d, .pcard, .vcard, .shot, .fcard')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 20 || r.height < 6 || r.bottom < 0 || r.top > window.innerHeight) continue;
+      out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    }
+    return out;
+  }
+
+  /* At phone width the bubble goes against him - above his head first, then at
+     his shoulder - and only walks away when a real word is in the way. The old
+     scorer could pick a spot at the top of the hero, 540px from his face, which
+     reads as a bubble with nobody talking. */
+  function placeSayPhone(X, Y) {
+    var bw = say.offsetWidth || 138, bh = say.offsetHeight || 44;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var curB = poseBox(P[cur]);
+    var hard = sayHardRects();
+    function hits(x, y) {
+      var n = 0;
+      for (var i = 0; i < hard.length; i++) {
+        var w = Math.min(x + bw, hard[i].r) - Math.max(x, hard[i].l);
+        var h = Math.min(y + bh, hard[i].b) - Math.max(y, hard[i].t);
+        if (w > 0 && h > 0) n += w * h;
+      }
+      return n;
+    }
+    var cand = [
+      [X + curB[0] - bw, Y - bh - 10],   /* above his head, flush with his box */
+      [X, Y - bh - 10],
+      [X + curB[0] / 2 - bw / 2, Y - bh - 10],
+      [X - bw - 8, Y + 6],               /* at his shoulder */
+      [X + curB[0] + 8, Y + 6],
+      [X - bw - 8, Y + curB[1] - bh],
+      [X + curB[0] + 8, Y + curB[1] - bh],
+      [X + curB[0] - bw, Y + curB[1] + 8]
+    ];
+    var best = null, bestDy = 1e9;
+    for (var i = 0; i < cand.length; i++) {
+      var x = Math.round(clamp(cand[i][0], 12, vw - bw - 12));
+      var y = Math.round(clamp(cand[i][1], topSafe, vh - bh - 12));
+      if (hits(x, y)) continue;
+      var dy = Math.abs(y + bh - Y);
+      if (dy < bestDy) { bestDy = dy; best = [x, y]; }
+    }
+    if (!best) {
+      /* every close spot is against a word: walk outward from his face, nearest first */
+      for (var rad = 20; rad <= 260 && !best; rad += 20) {
+        for (var a = 0; a < 16 && !best; a++) {
+          var ax = X + curB[0] / 2 + Math.cos(a * Math.PI / 8) * rad * 1.6;
+          var ay = Y + curB[1] / 2 + Math.sin(a * Math.PI / 8) * rad;
+          var px = Math.round(clamp(ax - bw / 2, 12, vw - bw - 12));
+          var py = Math.round(clamp(ay - bh / 2, topSafe, vh - bh - 12));
+          if (!hits(px, py)) best = [px, py];
+        }
+      }
+    }
+    if (!best) { sayPlaced = false; sayHide(); return; }
+    say.style.left = best[0] + 'px';
+    say.style.top = best[1] + 'px';
+    sayPlaced = true;
+  }
+
   function placeSay(X, Y) {
     if (!say) return;
+    if (window.innerWidth <= 720) { placeSayPhone(X, Y); return; }
     var bw = say.offsetWidth || 170, bh = say.offsetHeight || 30;
     var vh = window.innerHeight, vw = window.innerWidth, y = window.pageYOffset;
     var p = perches[actIdx];
@@ -3717,6 +3793,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var up = Y - bh - 14, dn = Y + curB[1] + 12;
     var mid = X + curB[0] / 2 - bw / 2;
     var cand = [
+      /* against his own box first: beside his shoulder, then above his head */
+      [X - bw - 6, Y + 10], [X + curB[0] + 6, Y + 10], [mid, Y - bh - 8],
       [mid, up], [mid - bw * 0.6, up], [mid + bw * 0.6, up],
       [X - bw - 12, Y + 8], [X + curB[0] + 12, Y + 8],
       [mid, dn], [mid - bw * 0.5, dn], [mid + bw * 0.5, dn],
@@ -3740,19 +3818,33 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     /* any paragraph on screen is a hard stop for the bubble: a bubble over copy
        is worse than no bubble, so it waits instead of covering the sentence */
-    var pvAll = document.querySelectorAll('p, .eyebrow, .chip, .float, .badge3d');
+    var pvAll = document.querySelectorAll('p, .eyebrow');
     for (var pv = 0; pv < pvAll.length; pv++) {
       var pbr = pvAll[pv].getBoundingClientRect();
       if (pbr.width < 40 || pbr.height < 6 || pbr.bottom < 0 || pbr.top > vh) continue;
       live.push({ l: pbr.left, t: pbr.top, r: pbr.right, b: pbr.bottom });
     }
+    /* the portrait and the stat cards are his to sit on: at phone width the
+       words are allowed to touch them. The headline, a paragraph, the eyebrow,
+       the buttons and a chip are never covered. Only those are hard stops. */
+    var must = [];
+    var msel = document.querySelectorAll('.hero h1, p, .eyebrow, .chip, .cta');
+    for (var mi = 0; mi < msel.length; mi++) {
+      var mrect = msel[mi].getBoundingClientRect();
+      if (mrect.width < 20 || mrect.height < 6 || mrect.bottom < 0 || mrect.top > vh) continue;
+      must.push({ l: mrect.left, t: mrect.top, r: mrect.right, b: mrect.bottom });
+    }
     var best = null, bestCost = 1e9, bestFree = null, bestFreeCost = 1e9;
     for (var i = 0; i < cand.length; i++) {
       var cx = clamp(cand[i][0], 8, vw - bw - 8);
       var cy = clamp(cand[i][1], topSafe, vh - bh - 10);
-      var hardA = obsArea(cx, cy, bw, bh);            /* never over a control or a poster */
+      var hardA = 0;
+      for (var mk = 0; mk < must.length; mk++) {
+        hardA += area(cx, cy, bw, bh, must[mk].l, must[mk].t, must[mk].r - must[mk].l, must[mk].b - must[mk].t);
+      }
       var hardB = 0;
-      var cost = hardA * 900;
+      /* sitting on a poster or a card is allowed, so it is a nudge, not a wall */
+      var cost = hardA * 900 + obsArea(cx, cy, bw, bh) * 0.6;
       for (var li = 0; li < live.length; li++) {
         hardB += area(cx, cy, bw, bh, live[li].l, live[li].t, live[li].r - live[li].l, live[li].b - live[li].t);
       }
@@ -3955,7 +4047,6 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* the web exists only while he is shooting it or riding it - never a leftover */
       if (sayShown && sayPose === 'explain') explain(now);
       else if (!travel && !overhead && !holdUntil && strands[0].on) webClear();
-      if (sayShown) placeSay(posX, posY);
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
     } else {
       if (lastSaid !== -1 || sayShown) { lastSaid = -1; webClear(); sayHide(); }
@@ -3980,6 +4071,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       arrivedAt = -1;
       st = travel ? 'travel' : (moving ? 'travel' : 'sit');
     }
+    /* wherever he is - on a card, in the margin, hanging - the words follow him.
+       This used to run only on the attached path, so a line spoken before he moved
+       stayed where he used to be: the bubble at the top of the phone screen while
+       he sat at the bottom. */
+    if (sayShown) placeSay(posX, posY);
     if (!travel) pump();
     if (cl.classList) {
       if (attached && now - lastScrollAt > SIT_AFTER) cl.classList.add('idle');

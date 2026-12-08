@@ -1986,6 +1986,29 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (clipCur) { try { clipCur.pause(); clipCur.currentTime = 0; } catch (e) {} clipCur = null; }
     clipBusy(false);
   }
+  /* the recorded line actually plays. This function was being called and had
+     been lost, so every press threw, the throw was swallowed, and the visitor
+     was told the line had no recording. One clip at a time: a new line stops the
+     old one, the same line restarts from the top. */
+  function playClip(url){
+    if (!url) return false;
+    clipStop();
+    var el = clipEls[url];
+    if (!el) {
+      el = clipEls[url] = new Audio(url);
+      el.preload = 'auto';
+      el.addEventListener('ended', function () { if (clipCur === el) clipCur = null; });
+    }
+    try {
+      el.currentTime = 0;
+      el.volume = 1;
+      clipCur = el;
+      var p = el.play();
+      if (p && p.catch) p.catch(function () { if (clipCur === el) clipCur = null; });
+    } catch (e) { clipCur = null; return false; }
+    return true;
+  }
+
   window.__clipState = function(){
     return clipCur ? { src: clipCur.currentSrc || clipCur.src, duration: clipCur.duration,
                        currentTime: clipCur.currentTime, paused: clipCur.paused, volume: clipCur.volume } : null;

@@ -822,7 +822,7 @@ body[data-weather="cold"] .g2{opacity:.8}
       </div>
       <div class="talkwrap">
           <button class="talkbtn" type="button" id="talkBtn">🔊 خلّيه يكلّمك</button>
-          <div class="talkcap" id="talkCap">دوس وأنا أحكيلك بنفسي. ولو صوت تليفونك مش شغال، الكلام هيظهر مكتوب.</div>
+          <div class="talkcap" id="talkCap">دوس وأنا أحكيلك بنفسي — صوتي الحقيقي.</div>
         </div>
     </div>
   </div>
@@ -1746,10 +1746,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   /* The caption under «خلّيه يكلّمك» is always on screen, so the button can never
      look dead: it starts with the welcome line and then reports whatever the
      voice engine is doing. */
-  var CAP_DEFAULT = 'دوس وأنا أحكيلك بنفسي. ولو صوت تليفونك مش شغال، الكلام هيظهر مكتوب.';
-  /* he only ever speaks Arabic, and on the English page that is the character
-     rather than a fault: the caption says so instead of blaming the device */
-  var CAP_NO_CLIP = 'بيتكلم عربي — والكلام قدامك بالإنجليزي.';
+  /* the caption describes what the press does, because it now does it. The
+     written fallback is not part of the promise: it is only said when playback
+     actually fails, in its own note. */
+  var CAP_DEFAULT = 'دوس وأنا أحكيلك بنفسي — صوتي الحقيقي.';
+  var CAP_NO_CLIP = 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.';
   function sayNote(t){
     if (note) note.textContent = t || '';
     if (talkCap) talkCap.textContent = t || CAP_DEFAULT;
@@ -2219,7 +2220,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (window.__openAsstWith) window.__openAsstWith(INTRO);
       /* a line with no clip says so in its own words; the device-fault sentence is
          kept for a real playback failure */
-      sayNote(said ? 'الصوت مش شغال على الجهاز ده — الكلام مكتوب قدامك.' : CAP_NO_CLIP);
+      sayNote(CAP_NO_CLIP);
     }, 900);
   });
 

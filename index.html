@@ -1815,9 +1815,12 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (vIdx >= arVoices.length) vIdx = 0;
     voice = arVoices[vIdx] || null;
     if (vBtn) {
-      vBtn.hidden = arVoices.length < 2;
-      vBtn.textContent = voice ? ('صوت: ' + shortName(voice)) : 'صوت';
-      vBtn.title = voice ? (voice.name + ' — ' + voice.lang) : '';
+      /* his recordings are the only voice on this page now. A button naming a
+         browser TTS voice would name a voice the visitor is not hearing, and on
+         the Arabic page it printed that name in a language he does not speak. */
+      vBtn.hidden = true;
+      vBtn.textContent = '';
+      vBtn.title = '';
     }
     if (!voice && !note.textContent) {
       sayNote('مفيش صوت على الجهاز ده — الرد هيتكتب بس.');

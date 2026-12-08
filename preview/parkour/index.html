@@ -149,6 +149,17 @@
   .frame{position:relative;z-index:1;width:100%;max-width:470px;aspect-ratio:4/5;
     transform:rotateY(-6deg) rotateX(3deg) rotateZ(.8deg)}
   .frame img{display:block;width:100%;height:100%;object-fit:contain}
+  /* his own 360 clip sits in a dark card sized to the source: full frame width,
+     never upscaled past it, and the frame box itself keeps its size, so nothing
+     below it moves */
+  .vframe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;
+    padding:10px;border-radius:24px;background:linear-gradient(160deg,#171922,#0B0C10 62%);
+    border:1px solid rgba(255,255,255,.10);z-index:2;
+    box-shadow:0 34px 70px -34px #000,inset 0 1px 0 rgba(255,255,255,.06)}
+  .vframe video{display:block;width:100%;height:auto;aspect-ratio:852/480;border-radius:15px;
+    background:#ECECEC;object-fit:cover}
+  .frame.has-video .fstack,.frame.has-video .flook{display:none}
+  .frame.has-video .badge3d{top:calc(26% + 8px)}
   /* the portrait dissolves into the page on all four sides, so no straight image
      boundary can ever be visible at any width */
   #fstack{
@@ -801,8 +812,14 @@ body[data-weather="cold"] .g2{opacity:.8}
     </div>
 
     <div class="stage">
-      <div class="frame" id="frame" data-mood="calm">
+      <div class="frame has-video" id="frame" data-mood="calm">
         <div class="rim"></div>
+        <div class="vframe" id="vframe">
+          <video id="heroTurn" class="hturn" src="hero-video/head-turn.mp4"
+                 poster="hero-video/head-turn-poster.jpg"
+                 autoplay muted loop playsinline preload="auto" disablepictureinpicture
+                 aria-label="صورة أسامة"></video>
+        </div>
         <div class="badge3d">3D</div>
         <div class="fstack" id="fstack">
           <div class="flayer on" id="fposter">
@@ -4942,6 +4959,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var lookImg = document.getElementById('lookHead');
   var stack = document.getElementById('fstack');
   if (!lookEl || !lookImg || !stack) return;
+  if (document.getElementById('heroTurn')) return;   /* the real clip owns the portrait now */
   stack.appendChild(lookEl);                    /* paint above every turn layer */
 
   var DIR = 'hero-frames/look/';
@@ -5041,6 +5059,18 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   try { new MutationObserver(fix).observe(el, { childList: true, characterData: true, subtree: true }); } catch (e) {}
   fix();
 })();
+</script>
+<script>
+  /* the portrait is real footage: it loops muted, and it holds still for anyone
+     who asked their system for less motion */
+  (function () {
+    var v = document.getElementById('heroTurn');
+    if (!v) return;
+    var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (rm && rm.matches) { v.removeAttribute('autoplay'); try { v.pause(); } catch (e) {} return; }
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {});
+  })();
 </script>
 </body>
 </html>

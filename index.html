@@ -176,6 +176,10 @@
   .flayer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
   .flayer .body{transform-origin:50% 100%}
   .flayer .head{transform-origin:50% 64%}
+  /* the look sprite already carries a head, so the turn layer's head has to go
+     while the look layer is up: :not(.flook) keeps the sprite's own img intact */
+  .flayer .head{transition:opacity 60ms linear}
+  #fstack.looking > .flayer:not(.flook) .head{opacity:0}
   .flook{z-index:5;pointer-events:none;opacity:0;transition:opacity 60ms linear}
   .fhud{display:none;position:absolute;bottom:12px;left:12px;font-family:'Space Grotesk',sans-serif;
     font-size:10px;letter-spacing:.16em;color:#C8FF3D;background:rgba(8,8,11,.72);
@@ -1246,6 +1250,9 @@ body[data-weather="cold"] .g2{opacity:.8}
       bd.style.transform = 'translate3d(' + (px * 4).toFixed(2) + 'px,' + (py * 2.5).toFixed(2) +
         'px,0) rotate(' + (px * 0.45).toFixed(2) + 'deg)';
       if (window.__mouthEl) window.__mouthEl.style.transform = 'translate(-50%,-50%) ' + hd.style.transform;
+      /* the figure keeps its pointer lead through the handover instead of snapping */
+      var lkHead = document.getElementById('lookHead'), fst = document.getElementById('fstack');
+      if (lkHead && fst && fst.classList.contains('looking')) lkHead.style.transform = hd.style.transform;
     }
     const sy = 0;                                              // anchored: the portrait never drifts
     if (g1) g1.style.transform = 'translate(' + (px * -30).toFixed(1) + 'px,' + ((py * -18) - sy * 0.35).toFixed(1) + 'px)';
@@ -4690,6 +4697,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var a = Math.abs(X);
     if (!lookOn && a > 0.12) lookOn = true;
     else if (lookOn && a < 0.07) lookOn = false;
+    stack.classList.toggle('looking', lookOn);
     var src = frameFor(X);
     if (src !== shownSrc) { lookImg.setAttribute('src', src); shownSrc = src; }
     var o = lookOn ? 1 : 0;

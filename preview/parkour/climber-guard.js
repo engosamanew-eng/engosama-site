@@ -159,7 +159,7 @@
       }
       if (hit === null) continue;
       d = Math.abs(cy - curY) + Math.abs(hit - curX) * 0.3;
-      if (d < bestD) { bestD = d; best = { x: hit, y: e.edge - h, s: useS }; }
+      if (d < bestD) { bestD = d; best = { x: hit, y: e.edge - h, s: useS, rail: !!e.rail }; }
       if (e.rail) return best;      /* the lip wins whenever it fits */
     }
     if (best) return best;
@@ -186,8 +186,7 @@
   /* the rail is a hairline: a man lying flat across it reads as floating, so on the
      rail he sits rather than lies. No artwork is redrawn. */
   function railPerch() {
-    var p = perches[actIdx];
-    return !!(p && p.rail);
+    return !!(lastPerch && lastPerch.rail);
   }
 
   function onRealEdge(x, y, w, h, sc) {
@@ -827,7 +826,7 @@
        him off the rail while a visitor is reading */
     if (!travel && (cur === 'rest' || cur === 'sit' || cur === 'sitR' || cur === 'blanket' || cur === 'land' || cur === 'sleep')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
-      if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; lastPerch = { x: tx, y: ty, s: fitScale }; }
+      if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; lastPerch = { x: tx, y: ty, s: fitScale, rail: !!(snapE && snapE.rail) }; }
       else if (lastPerch) { tx = lastPerch.x; ty = lastPerch.y; fitScale = lastPerch.s; }
       else { fitScale = 1; }
     }

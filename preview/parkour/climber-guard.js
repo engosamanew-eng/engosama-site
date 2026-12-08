@@ -1077,24 +1077,33 @@
       var b = cands[i].getBoundingClientRect();
       if (b.width < 60 || b.height < 60) continue;
       if (b.bottom < 8 || b.top > vh - 8 || b.right < 8 || b.left > vw - 8) continue;
-      /* the nearest point on its top edge, not its centre: the shortest run is the
-         one that crosses the least copy */
-      var px = clamp(hx, b.left + 10, b.right - 10);
-      var py = b.top + 4;
-      var d = Math.abs(px - hx) + Math.abs(py - hy);
-      if (d > 1500) continue;
-      /* the curve the strand will actually draw, sampled the way the cut samples it.
-         The last tenth is the card itself, so it is not tested for copy. */
-      var mx = (hx + px) / 2 + (py - hy) * 0.02, my = (hy + py) / 2 - (px - hx) * 0.02;
-      var cross = 0;
-      for (var t = 0.06; t <= 0.90; t += 0.02) {
-        var it = 1 - t;
-        var qx = it * it * hx + 2 * it * t * mx + t * t * px;
-        var qy = it * it * hy + 2 * it * t * my + t * t * py;
-        if (ptInTextBox(qx, qy)) { cross++; break; }
+      /* three points along its top edge: the middle nearest to his hand, and both
+         ends. The run that stays clear of copy longest wins, so the strand reaches
+         the card instead of dying in the words between them. */
+      var xs = [clamp(hx, b.left + 10, b.right - 10), b.left + 12, b.right - 12];
+      var bestPt = null, bestKeep = -1;
+      for (var xi = 0; xi < xs.length; xi++) {
+        var px = xs[xi], py = b.top + 4;
+        var mx = (hx + px) / 2 + (py - hy) * 0.02, my = (hy + py) / 2 - (px - hx) * 0.02;
+        var keep = 1;
+        for (var t = 0.06; t <= 0.94; t += 0.02) {
+          var it = 1 - t;
+          var qx = it * it * hx + 2 * it * t * mx + t * t * px;
+          var qy = it * it * hy + 2 * it * t * my + t * t * py;
+          if (ptInTextBox(qx, qy)) { keep = Math.max(0, t - 0.02); break; }
+          keep = t;
+        }
+        if (keep > bestKeep) { bestKeep = keep; bestPt = { x: px, y: py }; }
       }
-      if (cross && !handInCopy) continue;
-      if (d < bestD) { bestD = d; best = { x: px, y: py, node: cands[i].className || cands[i].id, edge: 'top', crossings: 0 }; }
+      /* only a run that reaches the card counts: anything shorter lands on words */
+      if (bestKeep < 0.90) continue;
+      var d = Math.abs(bestPt.x - hx) + Math.abs(bestPt.y - hy);
+      /* a card on his own side of the page first: the run stays short and does not
+         have to cross the middle column */
+      var cardRight = (b.left + b.width * 0.5) > vw * 0.5;
+      if (cardRight !== (hx > vw * 0.5)) d += 400;
+      if (d > 1800) continue;
+      if (d < bestD) { bestD = d; best = { x: bestPt.x, y: bestPt.y, node: cands[i].className || cands[i].id, edge: 'top', crossings: 0, keep: bestKeep }; }
     }
     return best;
   }

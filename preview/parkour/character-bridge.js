@@ -87,11 +87,15 @@
      letterboxes into a tall box. So each frame is measured once, as fractions of
      its own image, and turned into box pixels for the size in use. */
   var METRICS = {};
+  /* the engine reports an image's resolved src, while the sprite list holds the
+     path we wrote, so every lookup goes through one key or none of them match */
+  function key(src) { try { return new URL(src, global.location.href).href; } catch (e) { return String(src); } }
   function containFit(sz, iw, ih) {
     var s = Math.min(sz.w / iw, sz.h / ih);
     return { s: s, ox: (sz.w - iw * s) / 2, oy: (sz.h - ih * s) / 2, w: iw * s, h: ih * s };
   }
   function measure(src) {
+    src = key(src);
     if (src in METRICS) return;
     METRICS[src] = null;
     var im = new Image();
@@ -121,7 +125,7 @@
   }
   /* his painted rectangle, in box pixels, for a box whose bottom-left corner is (x, y+sz.h) */
   function paintedRect(src, x, y, sz) {
-    var m = METRICS[src];
+    var m = METRICS[key(src)];
     if (!m) return { l: x, r: x + sz.w, t: y, b: y + sz.h };
     var cf = containFit(sz, m.iw, m.ih);
     return {
@@ -171,7 +175,7 @@
   }
   /* the closest x on this edge where his painted body clears every word */
   function clearSpot(pp, sz, src, wantX, copy) {
-    var lo = pp.x0 + 4, hi = pp.x1 - sz.w - 4;
+    var lo = Math.max(pp.x0 + 4, 0), hi = Math.min(pp.x1 - sz.w - 4, global.innerWidth - sz.w);
     if (hi < lo) return null;
     var w0 = Math.max(lo, Math.min(hi, wantX));
     for (var d = 0; d <= 260; d += 8) {
@@ -244,15 +248,15 @@
           if (pp && Math.abs(f.y + sz.h - pp.y) < 3) {
             var copy = copyRects();
             var spot = null;
-            if (METRICS[src]) spot = safeSpot(sz, src, x, pp.y, copy);
+            if (METRICS[key(src)]) spot = safeSpot(sz, src, x, pp.y, copy);
             if (!spot) {
               /* the wide pose has nowhere clear to land: draw the sitting frame
                  instead of a body on top of words */
               var alt = SPRITES.SIT[0];
-              if (METRICS[alt] && !hitsCopy(paintedRect(alt, x, pp.y - paintedRect(alt, 0, 0, sz).b, sz), copy)) {
+              if (METRICS[key(alt)] && !hitsCopy(paintedRect(alt, x, pp.y - paintedRect(alt, 0, 0, sz).b, sz), copy)) {
                 spot = { x: Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)), y: pp.y - paintedRect(alt, 0, 0, sz).b };
                 src = alt;
-              } else if (METRICS[alt]) {
+              } else if (METRICS[key(alt)]) {
                 spot = safeSpot(sz, alt, x, pp.y, copy);
                 if (spot) src = alt;
               }
@@ -265,7 +269,7 @@
               /* nothing clear anywhere: do not draw that pose */
               blocked = f.state;
               if (lastGood) { x = lastGood.x; y = lastGood.y; src = lastGood.src; }
-              else { x = Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)); y = pp.y - sz.h; }
+              else { x = Math.max(0, Math.min(global.innerWidth - sz.w, Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)))); y = pp.y - sz.h; }
             }
           }
         }

@@ -121,19 +121,29 @@
       e = edges[i];
       var from = Math.max(2, e.x), to = Math.min(window.innerWidth - 2 - w, e.x2 - w);
       if (to < from) continue;
-      var sw = Math.round(w * e.s), sh = Math.round(h * e.s), cy = e.edge - sh;
-      var cx = Math.min(Math.max(curX, from), to), hit = null;
-      for (var step = 0; step <= to - from; step += 8) {
-        x = cx + step;
-        if (x > to) x = cx - step;
-        if (x < from || x > to) continue;
-        if (boxHitsText(x, cy, sw, sh)) continue;
-        hit = x;
-        break;
+      /* the clear run sets the scale as well as the height: an edge that holds him
+         only at full size but has no clear width is not a perch. Take the tallest
+         scale the height allows, step down to the floor, and use the first that
+         has a clear run for his box; below the floor the edge is not a perch. */
+      var hit = null, useS = 0, cy = 0;
+      for (var sc = e.s; sc >= 0.75 - 1e-6; sc -= 0.02) {
+        var sw2 = Math.round(w * sc), sh2 = Math.round(h * sc), cy2 = e.edge - sh2;
+        var to2 = Math.min(window.innerWidth - 2 - sw2, e.x2 - sw2);
+        if (to2 < from) continue;
+        var cx2 = Math.min(Math.max(curX, from), to2);
+        for (var step = 0; step <= to2 - from; step += 8) {
+          x = cx2 + step;
+          if (x > to2) x = cx2 - step;
+          if (x < from || x > to2) continue;
+          if (boxHitsText(x, cy2, sw2, sh2)) continue;
+          hit = x; useS = sc; cy = cy2;
+          break;
+        }
+        if (hit !== null) break;
       }
       if (hit === null) continue;
       d = Math.abs(cy - curY) + Math.abs(hit - curX) * 0.3;
-      if (d < bestD) { bestD = d; best = { x: hit, y: e.y, s: e.s }; }
+      if (d < bestD) { bestD = d; best = { x: hit, y: e.edge - h, s: useS }; }
       if (e.rail) return best;      /* the lip wins whenever it fits */
     }
     if (best) return best;

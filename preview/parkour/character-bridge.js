@@ -76,6 +76,11 @@
         var k = f.blend;
         b.style.opacity = String(k);
         a.style.opacity = String(Math.max(0, 1 - k));
+        /* his frames have no look variants, so the gaze shows as him turning to the
+           cursor: the same artwork mirrored, driven by the engine's face value */
+        var flip = f.face < 0 ? 'scaleX(-1)' : 'none';
+        b.style.transform = flip;
+        a.style.transform = flip;
         global.__phys = {
           state: f.state, prevState: f.prevState, blend: Math.round(f.blend * 100) / 100,
           pos: [x, y], size: [sz.w, sz.h], face: f.face, gaze: f.gaze, rot: f.rot,

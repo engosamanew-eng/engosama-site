@@ -179,7 +179,6 @@
   /* the look sprite already carries a head, so the turn layer's head has to go
      while the look layer is up: :not(.flook) keeps the sprite's own img intact */
   .flayer .head{transition:opacity 60ms linear}
-  #fstack.looking > .flayer:not(.flook) .head{opacity:0}
   .flook{z-index:5;pointer-events:none;opacity:0;transition:opacity 60ms linear}
   .fhud{display:none;position:absolute;bottom:12px;left:12px;font-family:'Space Grotesk',sans-serif;
     font-size:10px;letter-spacing:.16em;color:#C8FF3D;background:rgba(8,8,11,.72);
@@ -4704,7 +4703,15 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var a = Math.abs(X);
     if (!lookOn && a > 0.12) lookOn = true;
     else if (lookOn && a < 0.07) lookOn = false;
-    stack.classList.toggle('looking', lookOn);
+    /* the look sprite already carries a head, so the turn layer's head is hidden
+       while the look layer is up. Inline style on purpose: no descendant selector
+       and no reliance on the class landing on the stack. */
+    for (var ci = 0; ci < stack.children.length; ci++) {
+      var chd = stack.children[ci];
+      if (!chd.classList || chd.classList.contains('flook')) continue;
+      var hh = chd.querySelector('.head');
+      if (hh) hh.style.opacity = lookOn ? '0' : '';
+    }
     var src = frameFor(X);
     if (src !== shownSrc) { lookImg.setAttribute('src', src); shownSrc = src; }
     var o = lookOn ? 1 : 0;

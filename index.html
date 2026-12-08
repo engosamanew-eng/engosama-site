@@ -2786,6 +2786,82 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   P.sitR    = { dir: 'rest', n: 1, fps: 1, c: 560, files: ['sit-relax'] };
   P.blanket = { dir: 'rest', n: 1, fps: 1, c: 560, files: ['blanket'] };
   P.sleep   = { dir: 'rest', n: 1, fps: 1, c: 300, files: ['sleep'], cw: 1020, ch: 452, k: 1.6 };
+  /* the drawn silhouette of every frame, as fractions of its own canvas: the
+     empty-space rule is about the body a visitor sees, not the box the canvas
+     leaves around it, so the test box comes from these numbers */
+  var SOLID = {
+    'down/f01': [0.319,0.0968,0.9052,0.9631],
+    'down/f02': [0.3276,0.0829,0.9483,0.9124],
+    'down/f03': [0.3362,0.1014,0.9741,0.8664],
+    'down/f04': [0.3362,0.106,0.8707,0.7281],
+    'down/f05': [0.0345,0.0691,0.5948,0.977],
+    'down/f06': [0.0172,0.0691,0.5862,0.9217],
+    'down/f07': [0.0259,0.0829,0.5948,0.8664],
+    'down/f08': [0.069,0.0876,0.6034,0.7465],
+    'dropoff/f01': [0.2241,0.0415,0.8534,0.8157],
+    'pullup/f01': [0.1034,0.023,0.8966,0.5576],
+    'pullup/f02': [0.1638,0.1475,0.8534,0.7834],
+    'rest/blanket': [0.2119,0.0658,0.8941,0.8005],
+    'rest/sit-relax': [0.1568,0.0884,0.8432,0.8027],
+    'rest/sit': [0.1144,0.1156,0.8475,0.8345],
+    'rest/sleep': [0.01,0.0226,0.99,0.9774],
+    'sit/f01': [0.2328,0.1797,0.8362,0.8157],
+    'sit/f02': [0.2328,0.1797,0.8362,0.8157],
+    'sit/f03': [0.2414,0.1797,0.819,0.8157],
+    'traverse/f01': [0.1121,0.0415,0.9914,0.7512],
+    'traverse/f02': [0.0,0.0415,0.8621,0.6129],
+    'traverse/f03': [0.0,0.0415,0.8793,0.5945],
+    'traverse/f04': [0.1121,0.0415,1.0,0.7051],
+    'traverse/f05': [0.0517,0.0415,0.9224,0.5576],
+    'traverse/f06': [0.0,0.0415,0.8276,0.6452],
+    'up/f01': [0.1121,0.0092,0.6379,0.9493],
+    'up/f02': [0.1293,0.0829,0.6379,0.9309],
+    'up/f03': [0.0603,0.1751,0.6466,0.9078],
+    'up/f04': [0.0603,0.1797,0.6379,0.8848],
+    'up/f05': [0.319,0.0553,0.9052,0.9908],
+    'up/f06': [0.319,0.0968,0.8793,0.9585],
+    'up/f07': [0.3276,0.1751,0.8879,0.9124],
+    'up/f08': [0.3276,0.1751,0.8793,0.8756],
+    'web/web-descend': [0.0508,0.0385,0.7754,0.9048],
+    'web/web-explain': [0.0381,0.1247,0.9831,0.9274],
+    'web/web-hang': [0.1525,0.034,0.5847,0.9342],
+    'web/web-land': [0.0763,0.3175,0.9492,0.9274],
+    'web/web-swing': [0.1737,0.034,0.9492,0.8594],
+    'webshoot/il': [0.0776,0.1429,0.8448,0.9355],
+    'webshoot/ir': [0.1552,0.1429,0.9224,0.9355],
+    'webshoot/l1': [0.069,0.3041,1.0,0.9355],
+    'webshoot/l2': [0.0086,0.2765,0.931,0.9355],
+    'webshoot/l3': [0.0603,0.2304,0.9914,0.9355],
+    'webshoot/r1': [0.0,0.3041,0.931,0.9355],
+    'webshoot/r2': [0.069,0.2765,0.9914,0.9355],
+    'webshoot/r3': [0.0086,0.2304,0.9397,0.9355],
+  };
+  /* the silhouette of a pose, unioned over its frames */
+  function poseSolid(p) {
+    var n = p.n || 1, u = null;
+    for (var i = 0; i < n; i++) {
+      var f = SOLID[p.dir + '/' + (p.files ? p.files[i] : 'f' + pad(i + 1))];
+      if (!f) continue;
+      u = u ? [Math.min(u[0], f[0]), Math.min(u[1], f[1]), Math.max(u[2], f[2]), Math.max(u[3], f[3])] : f.slice();
+    }
+    return u;
+  }
+  /* the region his body actually fills above the edge he would stand on: from the
+     top of the drawn silhouette down to the ledge. This, not the canvas box, is
+     what has to be empty for a perch to qualify */
+  function solidBox(p, bw, bh, edgeY, tx) {
+    var u = poseSolid(p), ch = p.ch || CANVAS, cw = p.cw || CANVASW;
+    var c = p.c;
+    if (c && c.length) c = c[0];
+    if (!u) return { x: tx, y: edgeY - bh, w: bw, h: bh };
+    var ky = bh / ch;
+    var hUp = Math.max(8, (c - u[1] * ch) * ky);
+    /* a sitting or hanging pose reaches below the edge it holds, so the box is the
+       whole drawn body, not only the part above the ledge. What he stands on is
+       subtracted by the caller, not by this box. */
+    var hDn = Math.max(0, (u[3] * ch - c) * ky);
+    return { x: tx + u[0] * bw, y: edgeY - hUp, w: Math.max(12, (u[2] - u[0]) * bw), h: hUp + hDn };
+  }
   var GRIP = { x: 134 / CANVASW, y: 70 / CANVAS };
   var LEAN = { swing: 16.9, descend: 8.5, hang: 7.6 };
   var clRot = 0, st = 'idle', overhead = false;
@@ -2806,7 +2882,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
 
   var cur = 'sit', idx = 0, lastFrameAt = 0, raf = 0, still = false;
   var rx = null, ry = null, posX = 0, posY = 0;
-  var perches = [], texts = [], actIdx = -1, attached = false, facing = 'R', idleHome = -1;
+  var perches = [], texts = [], ctrls = [], actIdx = -1, attached = false, facing = 'R', idleHome = -1;
   var wantX = 0, wantY = 0, wantAtt = false, wantIdx = -1;
   var lastSaid = -1, said = { work: 0, video: 0, person: 0 };
   var sayTimer = 0, sayShown = false, sayPlaced = true;
@@ -2853,7 +2929,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     /* a 92px body does not fit between the number and the duration badge on a
        full-width phone card, so at this width the cards are not his to stand on */
     var sel = window.innerWidth < 720
-      ? 'section'
+      /* the design galleries (.shots .shot) carry no number and no duration badge,
+         so their top edge is a clean line at phone width too. Without them the
+         certificates section is a stretch of page with no ledge in it at all and
+         he floats through the whole gallery */
+      ? 'section, .shots .shot'
       : '.vcard, .pcard, .frame, .shot';
     var nodes = document.querySelectorAll(sel);
     /* a section rule with a card row right under it is not a ledge at this
@@ -2919,7 +2999,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
        steps between the big section rules. Client cards, numbers, duration
        badges, play badges and captions stay out: those are read as a set, not
        stood on. */
-    var copyNodes = document.querySelectorAll('h2, h3, .ch-n, .shead, .btn, .cta a, .fcta');
+    /* a heading, an act number and a small label are ledges. A button, a link or
+       the quote CTA is not: his feet on the top edge of the thing a visitor is
+       meant to press is the worst placement on the page, and the green primary
+       button at 390 was exactly that. */
+    var copyNodes = document.querySelectorAll('h2, h3, .ch-n, .shead');
     for (var ci = 0; ci < copyNodes.length; ci++) {
       var cnode = copyNodes[ci], cbb = cnode.getBoundingClientRect();
       if (cbb.width < 110 || cbb.height < 14 || cbb.height > 220) continue;
@@ -2992,6 +3076,33 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
   }
   var badges = [];
+  /* anything a visitor can press. His body is never allowed over one of these,
+     however clear the words around it look */
+  var CTRL = 'a, button, input, select, textarea, [role="button"], .btn, .fcta, .chip';
+  function collectCtrls() {
+    ctrls = [];
+    var ns = document.querySelectorAll(CTRL);
+    for (var i = 0; i < ns.length; i++) {
+      var b = ns[i].getBoundingClientRect();
+      if (b.width < 6 || b.height < 6) continue;
+      /* a pressable that carries no words is artwork: a poster card, a gallery
+         frame. His body above artwork is the design; his body above a label, a
+         button's words or a link is what the rule is for. */
+      if (!(ns[i].innerText || '').trim()) continue;
+      ctrls.push({ l: b.left + window.pageXOffset, t: b.top + window.pageYOffset,
+                   r: b.right + window.pageXOffset, b: b.bottom + window.pageYOffset });
+    }
+  }
+  function ctrlOverlap(x, y, w, h, scroll, skip) {
+    var n = 0;
+    for (var i = 0; i < ctrls.length; i++) {
+      var f = ctrls[i], ft = f.t - scroll, fb = f.b - scroll;
+      if (skip && sameRect(f, skip)) continue;
+      if (f.l < x + w && f.r > x && ft < y + h && fb > y) n++;
+    }
+    return n;
+  }
+
   function collectBadges() {
     badges = [];
     var ns = document.querySelectorAll('.wcard-num, .wcard-dur, .wcard-play, .wcard-meta, .wcard-meta b, .wcard-meta i');
@@ -3047,10 +3158,16 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
   }
 
-  function textOverlap(x, y, w, h, scroll) {
+  /* the ledge he stands on is not something he covers: its own rect is skipped */
+  function sameRect(f, s) {
+    return !!s && Math.abs(f.t - s.t) < 1.5 && Math.abs(f.l - s.l) < 1.5 &&
+           Math.abs(f.r - s.r) < 1.5 && Math.abs(f.b - s.b) < 1.5;
+  }
+  function textOverlap(x, y, w, h, scroll, skip) {
     var n = 0;
     for (var i = 0; i < texts.length; i++) {
       var t = texts[i], ty = t.t - scroll, tb = t.b - scroll;
+      if (skip && sameRect(t, skip)) continue;
       if (t.l < x + w && t.r > x && ty < y + h && tb > y) {
         n += Math.min(t.r, x + w) - Math.max(t.l, x);
       }
@@ -3094,7 +3211,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var pp = pose || P[cur];
     var PB2 = poseBox(pp), bw = PB2[0], bh = PB2[1];
     var edgeY = p.top - y;
+    var selfR = null;
+    if (p.node && p.node.getBoundingClientRect) {
+      var nb = p.node.getBoundingClientRect();
+      selfR = { l: nb.left + window.pageXOffset, t: nb.top + window.pageYOffset,
+                r: nb.right + window.pageXOffset, b: nb.bottom + window.pageYOffset };
+    }
     var baseY = clamp(edgeY - poseOff(pp, 0), TOPMIN, vh - BOTMAX);
+    /* an edge with no room above it cannot hold him: standing on the top of the
+       hero puts his whole body off the screen and reads as hanging over the
+       heading below, which is exactly the placement this rule exists to stop */
+    var su = poseSolid(pp), sch = p.ch || CANVAS, scc = pp.c;
+    if (scc && scc.length) scc = scc[0];
+    if (su && (edgeY - Math.max(8, (scc - su[1] * sch) * (bh / sch))) < 6) return null;
     var sides = edgeXs(i, p, bw);
     var best = null, bestCost = 1e9;
     for (var s2 = 0; s2 < sides.length; s2++) {
@@ -3103,22 +3232,31 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var ty = clamp(baseY + CLEAR[k], TOPMIN, vh - BOTMAX);
         /* he is decoration that talks: a control always wins the space, and a
            figure planted on a paragraph reads as a broken layout in a still */
-        var tov = textOverlap(tx, ty, bw, bh, y);
+        var sb = solidBox(pp, bw, bh, edgeY, tx);
+        var tov = textOverlap(sb.x, sb.y, sb.w, sb.h, y, selfR);
         /* the poster face is not his: badges, ribbons and captions live there */
         /* legs over the artwork are fine; the number, the duration, the play
            badge and the caption are what a viewer reads, so those are absolute */
-        var bdg = badgeOverlap(tx, ty, bw, bh, y);
+        var bdg = badgeOverlap(sb.x, sb.y, sb.w, sb.h, y);
         var inA = faceOverlap(tx, ty, bw, bh, y);
         /* a badge or a caption is a hard stop: no amount of text overlap
            buys a spot that covers what a viewer reads */
         /* the section's own intro paragraph is the hard stop this perch exists
            under: any spot that covers it loses to a margin that does not */
-        var gv = guardOverlap(tx, ty, bw, bh, y, p.guard);
-        var cost = obsArea(tx, ty, bw, bh) * 60 + tov * 90 + inA * 6 + bdg * 4000 + gv * 20000;
-        if (cost < bestCost) { bestCost = cost; best = { x: tx, y: ty, edgeY: edgeY, idx: i, text: tov, badge: bdg }; }
+        var gv = guardOverlap(sb.x, sb.y, sb.w, sb.h, y, p.guard);
+        /* anything a visitor can press, including the button under a heading */
+        var cv = ctrlOverlap(sb.x, sb.y, sb.w, sb.h, y, selfR);
+        /* the rule is emptiness, not a price: if any of his body would sit on a
+           word, a badge, a control or the section intro, the spot does not exist.
+           Nothing here trades a small overlap for a good-looking attachment. */
+        if (tov > 0 || bdg > 0 || gv > 0 || cv > 0) continue;
+        var cost = obsArea(tx, ty, bw, bh) * 60 + inA * 6;
+        if (cost < bestCost) { bestCost = cost; best = { x: tx, y: ty, edgeY: edgeY, idx: i, text: tov, badge: bdg, ctrl: cv }; }
         if (cost === 0) return best;
       }
     }
+    /* best is null when no spot on this perch was empty: the perch does not
+       qualify and the resolver tries the next one */
     return best;
   }
 
@@ -3131,13 +3269,20 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var rows = [];
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i], st = p.top - y;
+      var selfD = null;
+      if (p.node && p.node.getBoundingClientRect) {
+        var ndb = p.node.getBoundingClientRect();
+        selfD = { l: ndb.left + window.pageXOffset, t: ndb.top + window.pageYOffset,
+                  r: ndb.right + window.pageXOffset, b: ndb.bottom + window.pageYOffset };
+      }
       var baseY = clamp(st - poseOff(pp, 0), TOPMIN, vh - BOTMAX);
       var sides = edgeXs(i, p, bw), cands = [];
       for (var s2 = 0; s2 < sides.length; s2++) {
         for (var k = 0; k < CLEAR.length; k++) {
           var tx = clamp(sides[s2], 2, vw - bw - 2), ty = clamp(baseY + CLEAR[k], TOPMIN, vh - BOTMAX);
-          var tov = textOverlap(tx, ty, bw, bh, y), bdg = badgeOverlap(tx, ty, bw, bh, y), fa = faceOverlap(tx, ty, bw, bh, y);
-          cands.push({ x: Math.round(tx), y: Math.round(ty), text: Math.round(tov), badge: Math.round(bdg), face: Math.round(fa), cost: Math.round(tov * 90 + fa * 6 + bdg * 4000) });
+          var sbd = solidBox(pp, bw, bh, st, tx);
+          var tov = textOverlap(sbd.x, sbd.y, sbd.w, sbd.h, y, selfD), bdg = badgeOverlap(sbd.x, sbd.y, sbd.w, sbd.h, y), fa = faceOverlap(tx, ty, bw, bh, y);
+          cands.push({ x: Math.round(tx), y: Math.round(ty), text: Math.round(tov), badge: Math.round(bdg), face: Math.round(fa), ctrl: Math.round(ctrlOverlap(sbd.x, sbd.y, sbd.w, sbd.h, y, selfD)), cost: Math.round(tov * 90 + fa * 6 + bdg * 4000) });
         }
       }
       cands.sort(function (a, b) { return a.cost - b.cost; });
@@ -3148,14 +3293,31 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
     return { vw: vw, vh: vh, scrollY: y, pose: cur, box: [bw, bh], line: Math.round(vh * 0.42),
              actIdx: actIdx, attached: attached, pos: [posX, posY], want: [wantX, wantY], perchCount: rows.length, perches: rows,
+             /* what his body is actually over where he stands, in the same units
+                the resolver uses: words, badge, control, section intro */
+             at: (function () {
+               var ap = perches[actIdx], ae = ap ? ap.top - y : posY + bh;
+               var sb2 = solidBox(pp, bw, bh, ae, posX);
+               var sr2 = null;
+               if (ap && ap.node && ap.node.getBoundingClientRect) {
+                 var ab = ap.node.getBoundingClientRect();
+                 sr2 = { l: ab.left + window.pageXOffset, t: ab.top + window.pageYOffset,
+                         r: ab.right + window.pageXOffset, b: ab.bottom + window.pageYOffset };
+               }
+               return { text: Math.round(textOverlap(sb2.x, sb2.y, sb2.w, sb2.h, y, sr2)),
+                        badge: Math.round(badgeOverlap(sb2.x, sb2.y, sb2.w, sb2.h, y)),
+                        ctrl: Math.round(ctrlOverlap(sb2.x, sb2.y, sb2.w, sb2.h, y, sr2)),
+                        guard: Math.round(guardOverlap(sb2.x, sb2.y, sb2.w, sb2.h, y, (ap || {}).guard)) };
+             })(),
              /* the hop's own preconditions, so a hop that does not fire can be read instead of guessed */
              hop: { rx: rx, idleHome: idleHome, travel: !!travel, sayShown: !!sayShown,
+                    mode: travel ? travel.mode : null, last: dbgTravel,
                     stillMs: Math.round(nowMs() - lastScrollAt), narrow: window.innerWidth < 720 } };
   };
 
   /* ---------- where he is ---------- */
   function paint() {
-    if (!perches.length) { collect(); collectText(); collectFaces(); }
+    if (!perches.length) { collect(); collectText(); collectCtrls(); collectFaces(); }
     /* the rail is rendered by another script after this one runs, so the face
        list has to be refreshed or it is empty for the whole session */
     if (!faces.length || nowMs() - facesAt > 500) { collectFaces(); collectBadges(); facesAt = nowMs(); }
@@ -3171,7 +3333,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var w = p.right - p.left;
       return w > 0 ? Math.max(0, ov) / w : 0;
     }
-    var bestD = 1e9, best = -1, bestVisD = 1e9, bestVis = -1;
+    var bestD = 1e9, best = -1, bestVisD = 1e9, bestVis = -1, band = [];
     for (var k = 0; k < perches.length; k++) {
       /* the rail is a real ledge with a drawn edge under it, and below 720 it is
          the only one that is reliably on screen: it competes on its own instead of
@@ -3180,8 +3342,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* idle-only ledges are reachable by the hop alone, never by the resolver */
       if (perches[k].idle && k !== idleHome) continue;
       var st = perches[k].top - y;
-      if (st < visMin || st > visMax) continue;
+      /* the hop parks him on an edge that is on screen but outside the band; if the
+         resolver does not keep holding that edge he slides straight back into the
+         margin, so the edge he was sent to has to outrank the band for as long as
+         it is on screen */
+      var hold = (k === idleHome && st >= 8 && st <= vh - 8);
+      if (!hold && (st < visMin || st > visMax)) continue;
       var d = Math.abs(st - line);
+      band.push({ i: k, d: d });
       if (d < bestD) { bestD = d; best = k; }
       if (visX(perches[k]) >= 0.6 && d < bestVisD) { bestVisD = d; bestVis = k; }
     }
@@ -3191,31 +3359,33 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       if (bestVis >= 0) best = bestVis;
       else { for (var r0 = 0; r0 < perches.length; r0++) { if (perches[r0].rail) { best = r0; break; } } }
     }
+    band.sort(function (a, b) { return a.d - b.d; });
+    var order = [];
+    if (best >= 0) order.push(best);
+    for (var bi0 = 0; bi0 < band.length; bi0++) {
+      if (band[bi0].i === best) continue;
+      if (visX(perches[band[bi0].i]) < 0.6) continue;
+      order.push(band[bi0].i);
+    }
 
     var curPose = P[cur], off = anchorOff(P.down, 0);
     var PB = poseBox(curPose), bw = PB[0], bh = PB[1];
-    if (best >= 0) {
-      var p = perches[best];
-      isAttached = true; ai = best;
+    /* a perch only counts if the space his body would fill on it is empty: no
+       words, no badge, no control, no section intro. The nearest edge is tried
+       first, then the next one, so a heading with clear sky above it wins over a
+       paragraph he would have to stand on. If nothing in view qualifies he is not
+       planted on the nearest thing anyway: he keeps to the margin and the hop
+       still has a chance to find him a real edge. */
+    var chosen = -1, tgt = null;
+    for (var oi = 0; oi < order.length && oi < 10; oi++) {
+      var cand = resolveTarget(order[oi], curPose);
+      if (cand) { chosen = order[oi]; tgt = cand; break; }
+    }
+    if (chosen >= 0) {
+      var p = perches[chosen];
+      isAttached = true; ai = chosen;
       var nearLeft = Math.abs(posX - (p.left - window.pageXOffset)) < Math.abs((p.right - window.pageXOffset) - (posX + W));
       facing = nearLeft ? 'R' : 'L';
-      var tgt = resolveTarget(best, curPose);
-      /* text outranks distance: if the nearest edge has no clear spot, take a
-         neighbouring visible edge that does, as long as it is close enough
-         that the move still reads as a step rather than a jump */
-      if (tgt && (tgt.text > 0 || tgt.badge > 0)) {
-        var altB = -1, altD = 1e9;
-        for (var q = 0; q < perches.length; q++) {
-          if (q === best || perches[q].rail) continue;
-          var stq = perches[q].top - y;
-          if (stq < visMin || stq > visMax || visX(perches[q]) < 0.6) continue;
-          var dq = Math.abs(stq - line);
-          if (dq > bestD + 340 || dq >= altD) continue;
-          var tq = resolveTarget(q, curPose);
-          if (tq && tq.text === 0 && tq.badge === 0) { altD = dq; altB = q; }
-        }
-        if (altB >= 0) { best = altB; tgt = resolveTarget(best, curPose); }
-      }
       tx = tgt.x; ty = tgt.y;
     } else if (rx !== null) {
       /* nothing the resolver may stand on is in view. If he has been still long
@@ -3224,30 +3394,21 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
          there. A hop, not a teleport, so the same move serves the parkour work. */
       if (idleHome < 0 && !travel && !sayShown && window.innerWidth < 720
           && nowMs() - lastScrollAt > 3500) {
+        /* the search is the whole screen, not the band: the band was just found
+           empty, so a search inside it could only ever come back empty again.
+           Any edge a visitor can see is a place he may land, as long as it is
+           clear of words and badges. */
         var pick = -1, pickD = 1e9;
         for (var q2 = 0; q2 < perches.length; q2++) {
           var pq = perches[q2];
-          if (!pq.idle || pq.rail) continue;
           var stq2 = pq.top - y;
-          if (stq2 < visMin + 20 || stq2 > visMax - 20 || visX(pq) < 0.85) continue;
+          if (stq2 < 24 || stq2 > vh - 24) continue;
+          if (stq2 >= visMin && stq2 <= visMax) continue;
+          if (visX(pq) < 0.85) continue;
           var tq2 = resolveTarget(q2, P.land);
-          if (!tq2 || tq2.badge > 0 || tq2.text > 0) continue;
+          if (!tq2) continue;
           var dq2 = Math.abs(stq2 - line);
           if (dq2 < pickD) { pickD = dq2; pick = q2; }
-        }
-        /* no card edge will take him: the rail will, and it is the one ledge
-           that is reliably on screen at this width. Without this the hop had
-           nothing it was allowed to land on and never fired. */
-        if (pick < 0) {
-          for (var q3 = 0; q3 < perches.length; q3++) {
-            var pr3 = perches[q3];
-            if (!pr3.rail) continue;
-            var st3 = pr3.top - y;
-            if (st3 < visMin + 20 || st3 > visMax - 20 || visX(pr3) < 0.85) continue;
-            var t3 = resolveTarget(q3, P.land);
-            if (!t3 || t3.badge > 0 || t3.text > 0) continue;
-            pick = q3; break;
-          }
         }
         if (pick >= 0) { idleHome = pick; startTravel(pick); }
       }
@@ -3259,9 +3420,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       var hxs = [hx, 4, window.innerWidth - W - 4];
       for (var hi = 0; hi < hxs.length; hi++) {
         for (var hy2 = TOPMIN; hy2 <= vh - BOTMAX; hy2 += 20) {
-          var hcost = badgeOverlap(hxs[hi], hy2, bw, bh, y) * 4000
+          var hb2 = solidBox(curPose, bw, bh, hy2 + bh, hxs[hi]);
+          var hcost = badgeOverlap(hb2.x, hb2.y, hb2.w, hb2.h, y) * 4000
+                    + ctrlOverlap(hb2.x, hb2.y, hb2.w, hb2.h, y) * 4000
                     + faceOverlap(hxs[hi], hy2, bw, bh, y) * 2
-                    + textOverlap(hxs[hi], hy2, bw, bh, y) * 40
+                    + textOverlap(hb2.x, hb2.y, hb2.w, hb2.h, y) * 40
                     + Math.abs(hy2 - hy) * 0.6 + Math.abs(hxs[hi] - hx) * 0.6;
           if (hcost < hbest) { hbest = hcost; hbx = hxs[hi]; hby = hy2; }
         }
@@ -3292,7 +3455,11 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var xs2 = [4, window.innerWidth - W - 4];
         for (var xi = 0; xi < 2; xi++) {
           for (var yi = TOPMIN; yi <= vh - BOTMAX; yi += 60) {
-            var cc = badgeOverlap(xs2[xi], yi, bw, bh, y) * 4000 + faceOverlap(xs2[xi], yi, bw, bh, y) * 2;
+            var cb2 = solidBox(curPose, bw, bh, yi + bh, xs2[xi]);
+          var cc = badgeOverlap(cb2.x, cb2.y, cb2.w, cb2.h, y) * 4000
+                 + ctrlOverlap(cb2.x, cb2.y, cb2.w, cb2.h, y) * 4000
+                 + textOverlap(cb2.x, cb2.y, cb2.w, cb2.h, y) * 40
+                 + faceOverlap(xs2[xi], yi, bw, bh, y) * 2;
             if (cc < bc) { bc = cc; bx = xs2[xi]; by = yi; }
           }
         }
@@ -3440,7 +3607,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
 
   /* ---------- travel: shoot the strand, then swing on it to the next perch ---------- */
-  var travel = null, lastAtt = -1, patchUntil = 0;
+  var travel = null, lastAtt = -1, patchUntil = 0, dbgTravel = null;
   var FLY_ON = 2.2, FLY_OFF = 1.2, fastAt = 0;
 
   /* the mode comes from the distance and from where the target sits on screen */
@@ -3462,6 +3629,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     var mode = pickMode(t);
     travel = { idx: ti, mode: mode, x0: posX, y0: posY, x1: t.x, y1: t.y,
                edgeY: t.edgeY, t0: nowMs() };
+    dbgTravel = { mode: mode, d: Math.round(Math.sqrt((t.x - posX) * (t.x - posX) + (t.y - posY) * (t.y - posY))) };
     webClear();
     if (mode === 'web') {
       var ax = t.x + W * GRIP.x;
@@ -3559,12 +3727,15 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     }
 
     if (tr.mode === 'hop') {
-      k = clamp(t / 280, 0, 1);
+      /* one 280ms arc serves a 300px hop but not an 800px one, which would read
+         as a cut: the time and the arc both scale with the ground covered */
+      var hd = clamp(260 + Math.abs(tr.x1 - tr.x0) * 0.35, 280, 520);
+      k = clamp(t / hd, 0, 1);
       e = 1 - Math.pow(1 - k, 2);
-      var bulge = Math.min(60, Math.abs(tr.x1 - tr.x0) * 0.22 + 18);
+      var bulge = Math.min(70, Math.abs(tr.x1 - tr.x0) * 0.22 + 18);
       posX = Math.round(tr.x0 + (tr.x1 - tr.x0) * e);
       posY = Math.round(tr.y0 + (tr.y1 - tr.y0) * e - Math.sin(k * Math.PI) * bulge);
-      if (t > 300) return endTravel(tr);
+      if (t > hd + 20) return endTravel(tr);
       return true;
     }
 
@@ -4035,8 +4206,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     if (c) react('card');
   }, true);
 
-  window.addEventListener('resize', function () { sizeUp(); collect(); collectText(); collectFaces(); scanObstacles(); webClear(); });
-  window.addEventListener('load', function () { collect(); collectText(); collectFaces(); });
+  window.addEventListener('resize', function () { sizeUp(); collect(); collectText(); collectCtrls(); collectFaces(); scanObstacles(); webClear(); });
+  window.addEventListener('load', function () { collect(); collectText(); collectCtrls(); collectFaces(); });
 
   hit.addEventListener('click', function (e) {
     e.preventDefault();
@@ -4063,7 +4234,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   });
 
   sizeUp();
-  collect(); collectText(); collectFaces();
+  collect(); collectText(); collectCtrls(); collectFaces();
   cl.src = cache.sit[0].src;
   paint();
   lastScrollAt = nowMs() - 900;

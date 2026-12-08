@@ -339,11 +339,20 @@
   .modal.on .mhint{animation:capIn .32s cubic-bezier(.16,1,.3,1) .16s both}
 
   /* page reveals: only switched on by JS, so nothing hides if JS fails */
-  .reveal>*{opacity:0;transform:translateY(24px);
-    transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1)}
-  .reveal.in>*{opacity:1;transform:translateY(0)}
+  .reveal>*{opacity:0;transform:translateY(40px);filter:blur(8px);
+    transition:opacity 1s cubic-bezier(.22,1,.36,1),transform 1s cubic-bezier(.22,1,.36,1),filter 1s cubic-bezier(.22,1,.36,1)}
+  .reveal .w{display:inline-block;opacity:0;transform:translateY(.42em);filter:blur(7px);
+    transition:opacity .95s cubic-bezier(.22,1,.36,1),transform .95s cubic-bezier(.22,1,.36,1),filter .95s cubic-bezier(.22,1,.36,1);
+    transition-delay:calc(var(--i,0) * 60ms)}
+  .reveal.in .w{opacity:1;transform:none;filter:none}
+  /* motion blur: what travels smears with speed and is sharp the moment it
+     stops. Nothing fixed is in this selector - the header, the dock, the
+     assistant and the character stay crisp. */
+  .mb{filter:blur(var(--mb,0px))}
+  .reveal.in>*{opacity:1;transform:none;filter:none}
   @media (prefers-reduced-motion:reduce){
-    .reveal>*{opacity:1!important;transform:none!important;transition:none!important}
+    .reveal>*,.reveal .w{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
+    .mb{filter:none!important}
     .modal.on .mbox,.modal.on .mcap,.modal.on .mhint{animation:none!important}
   }
 
@@ -591,12 +600,12 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
 @keyframes riseIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes justFade{from{opacity:0}to{opacity:1}}
 .hero h1 .l1,.hero h1 .l2{display:block}
-.hero .eyebrow{animation:riseIn .9s cubic-bezier(.22,1,.36,1) .08s both}
-.hero h1 .l1{animation:riseIn 1s cubic-bezier(.22,1,.36,1) .14s both}
-.hero h1 .l2{animation:riseIn 1s cubic-bezier(.22,1,.36,1) .34s both}
-.hero .sub{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .56s both}
-.hero .cta{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .68s both}
-.hero .chips{animation:riseIn .95s cubic-bezier(.22,1,.36,1) .78s both}
+
+
+
+
+
+
 .hero .stage{animation:justFade 1.35s cubic-bezier(.22,1,.36,1) .1s both}
 .hero .wrap>div:first-child{will-change:opacity,transform}
 
@@ -1614,13 +1623,41 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     });
   });
 
-  // section reveals: 24px rise, 60ms stagger, triggered at 15% visibility
-  var sections = document.querySelectorAll('.work, .serv, .about, footer');
+  /* ---------- the gradual reveal ---------- */
+  /* A block arrives when it is properly in view, not the instant it touches the
+     edge, and it arrives on its own: 40px down, 8px out of focus, one second on
+     a soft ease. Its children follow 60ms apart, and the words inside a heading
+     follow 60ms apart again, so a heading assembles instead of appearing. This
+     replaces the one-shot riseIn, which fired every child at once on load. */
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var blocks = document.querySelectorAll('.hero, .work, .serv, .about, footer');
+
+  function splitWords(el){
+    if (el.getAttribute('data-ws')) return;
+    var n = 0, nodes = [].slice.call(el.childNodes);
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i];
+      if (nd.nodeType !== 3) continue;                 /* leave the markup alone */
+      var parts = nd.nodeValue.split(/(\s+)/), out = document.createDocumentFragment();
+      for (var k = 0; k < parts.length; k++) {
+        var w = parts[k];
+        if (!w.trim()) { out.appendChild(document.createTextNode(w)); continue; }
+        var sp = document.createElement('span');
+        sp.className = 'w'; sp.style.setProperty('--i', n++);
+        sp.textContent = w;
+        out.appendChild(sp);
+      }
+      el.replaceChild(out, nd);
+    }
+    el.setAttribute('data-ws', '1');
+  }
+  window.__splitWords = splitWords;
+
   if (!reduce && 'IntersectionObserver' in window) {
-    sections.forEach(function(sec){
+    [].forEach.call(blocks, function(sec){
       sec.classList.add('reveal');
-      Array.prototype.forEach.call(sec.children, function(ch, i){
+      [].forEach.call(sec.querySelectorAll('h1, h2, h3'), splitWords);
+      [].forEach.call(sec.children, function(ch, i){
         ch.style.transitionDelay = (i * 60) + 'ms';
       });
     });
@@ -1628,11 +1665,60 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       entries.forEach(function(e){
         if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
       });
-    }, {threshold: 0, rootMargin: '0px 0px -12% 0px'});
-    sections.forEach(function(sec){ io.observe(sec); });
-    // safety: never leave a section hidden
-    setTimeout(function(){ sections.forEach(function(sec){ sec.classList.add('in'); }); }, 4000);
+    }, {threshold: .18, rootMargin: '0px 0px -10% 0px'});
+    [].forEach.call(blocks, function(sec){ io.observe(sec); });
+    /* safety: never leave a block hidden */
+    setTimeout(function(){ [].forEach.call(blocks, function(sec){ sec.classList.add('in'); }); }, 5000);
+    /* the language switch rewrites the headings, which drops the word spans:
+       split them again so the stagger survives a language change */
+    var langBtn = document.getElementById('langBtn');
+    if (langBtn) langBtn.addEventListener('click', function(){
+      setTimeout(function(){
+        [].forEach.call(document.querySelectorAll('.reveal h1, .reveal h2, .reveal h3'), function(h){
+          h.removeAttribute('data-ws'); splitWords(h);
+        });
+      }, 320);
+    });
   }
+
+  /* ---------- motion blur ---------- */
+  /* Speed is read from the scroll itself: the faster the page moves the more it
+     smears, and it is exactly sharp again the moment the scroll stops. Only the
+     travelling blocks carry .mb, so the header, the dock, the assistant and the
+     character are never blurred. */
+  if (!reduce) {
+    [].forEach.call(blocks, function(el){ el.classList.add('mb'); });   /* all on until the first tick trims to what is on screen */
+    var PEAK = window.innerWidth < 700 ? 7 : 10;     /* px of blur at full speed */
+    var PER = 0.9;                                    /* blur px per scrolled px per frame */
+    var root = document.documentElement;
+    var lastY = window.pageYOffset, mb = 0, mbOn = false, frame = 0;
+    window.__mb = 0; window.__mbPeak = PEAK;
+    function mbTick(){
+      var y = window.pageYOffset, v = Math.abs(y - lastY);
+      lastY = y;
+      /* only the blocks on screen carry the filter: blurring five off-screen
+         sections costs frames and buys nothing */
+      if ((frame++ % 6) === 0 && mb > 0.2) {
+        var vh = window.innerHeight;
+        for (var i = 0; i < blocks.length; i++) {
+          var r = blocks[i].getBoundingClientRect();
+          var on = r.bottom > -80 && r.top < vh + 80;
+          if (on && !blocks[i].classList.contains('mb')) blocks[i].classList.add('mb');
+          else if (!on && blocks[i].classList.contains('mb')) blocks[i].classList.remove('mb');
+        }
+      }
+      var target = Math.min(PEAK, v * PER);
+      mb += (target - mb) * (target > mb ? .5 : .62);  /* smear fast, clear faster */
+      if (mb < 0.12) mb = 0;
+      var q = mb === 0 ? 0 : Math.round(mb * 4) / 4;
+      if (q === 0) { if (mbOn) { root.style.setProperty('--mb', '0px'); mbOn = false; } }
+      else { root.style.setProperty('--mb', q + 'px'); mbOn = true; }
+      window.__mb = q;
+      requestAnimationFrame(mbTick);
+    }
+    requestAnimationFrame(mbTick);
+  }
+
 })();
 </script>
 

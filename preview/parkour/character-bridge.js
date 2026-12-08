@@ -79,8 +79,131 @@
     return best;
   }
 
+
+  /* ---------- what his frames actually paint ----------
+     A sprite box is not his body. sit/f01 paints nothing below 80% of its height,
+     so a box whose bottom sits on the card top leaves his boots 44px in the air:
+     that is the gap. And rest/sleep is a 300x133 image, which object-fit:contain
+     letterboxes into a tall box. So each frame is measured once, as fractions of
+     its own image, and turned into box pixels for the size in use. */
+  var METRICS = {};
+  function containFit(sz, iw, ih) {
+    var s = Math.min(sz.w / iw, sz.h / ih);
+    return { s: s, ox: (sz.w - iw * s) / 2, oy: (sz.h - ih * s) / 2, w: iw * s, h: ih * s };
+  }
+  function measure(src) {
+    if (src in METRICS) return;
+    METRICS[src] = null;
+    var im = new Image();
+    im.onload = function () {
+      var iw = im.naturalWidth, ih = im.naturalHeight;
+      if (!iw || !ih) return;
+      var sw = Math.min(iw, 180), sh = Math.max(1, Math.round(ih * sw / iw));
+      var c = document.createElement('canvas');
+      c.width = sw; c.height = sh;
+      var g = c.getContext('2d');
+      g.drawImage(im, 0, 0, sw, sh);
+      var d;
+      try { d = g.getImageData(0, 0, sw, sh).data; } catch (e) { return; }
+      var minX = sw, maxX = -1, minY = sh, maxY = -1;
+      for (var y = 0; y < sh; y++) {
+        for (var x = 0; x < sw; x++) {
+          if (d[(y * sw + x) * 4 + 3] > 16) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) return;
+      METRICS[src] = { fl: minX / sw, fr: (maxX + 1) / sw, ft: minY / sh, fb: (maxY + 1) / sh, iw: iw, ih: ih };
+    };
+    im.src = src;
+  }
+  /* his painted rectangle, in box pixels, for a box whose bottom-left corner is (x, y+sz.h) */
+  function paintedRect(src, x, y, sz) {
+    var m = METRICS[src];
+    if (!m) return { l: x, r: x + sz.w, t: y, b: y + sz.h };
+    var cf = containFit(sz, m.iw, m.ih);
+    return {
+      l: x + cf.ox + m.fl * cf.w, r: x + cf.ox + m.fr * cf.w,
+      t: y + cf.oy + m.ft * cf.h, b: y + cf.oy + m.fb * cf.h
+    };
+  }
+
+  /* ---------- copy: his painted body never lands on words ---------- */
+  var COPY_SEL = 'a,button,h1,h2,h3,h4,h5,h6,p,li,label,input,textarea,figcaption,blockquote,td,th,' +
+    '[role=button],.chip,.tag,.kicker,.meta,.num,.eyebrow,.title,.sub,.txt,.lead,.cap,.desc';
+  var copyCache = { key: '', at: 0, rects: [] };
+  function copyRects() {
+    var key = Math.round(global.scrollY) + 'x' + global.innerWidth + 'x' + global.innerHeight;
+    var now = Date.now();
+    if (copyCache.key === key && now - copyCache.at < 400) return copyCache.rects;
+    var out = [], vh = global.innerHeight, vw = global.innerWidth;
+    var els = document.querySelectorAll(COPY_SEL + ',div,span');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.id === 'physWrap') continue;
+      if (el.closest && el.closest('#physWrap,#climberHit,#climber')) continue;
+      var tag = el.tagName;
+      if (tag === 'IMG' || tag === 'VIDEO' || tag === 'CANVAS' || tag === 'svg') continue;
+      var b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2) continue;
+      if (b.bottom < -30 || b.top > vh + 30 || b.right < 0 || b.left > vw) continue;
+      var txt = '';
+      for (var n = 0; n < el.childNodes.length; n++) {
+        var k = el.childNodes[n];
+        if (k.nodeType === 3) txt += k.nodeValue;
+      }
+      if (!/[^\s\u200b\u00a0]/.test(txt)) continue;
+      out.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
+    }
+    copyCache = { key: key, at: now, rects: out };
+    return out;
+  }
+  function hitsCopy(rect, copy) {
+    for (var i = 0; i < copy.length; i++) {
+      var c = copy[i];
+      var ox = Math.min(rect.r, c.r) - Math.max(rect.l, c.l);
+      var oy = Math.min(rect.b, c.b) - Math.max(rect.t, c.t);
+      if (ox > 1 && oy > 1) return c;
+    }
+    return null;
+  }
+  /* the closest x on this edge where his painted body clears every word */
+  function clearSpot(pp, sz, src, wantX, copy) {
+    var lo = pp.x0 + 4, hi = pp.x1 - sz.w - 4;
+    if (hi < lo) return null;
+    var w0 = Math.max(lo, Math.min(hi, wantX));
+    for (var d = 0; d <= 260; d += 8) {
+      for (var k = 0; k < (d ? 2 : 1); k++) {
+        var x = Math.max(lo, Math.min(hi, k ? w0 - d : w0 + d));
+        var y = pp.y - paintedRect(src, 0, 0, sz).b;
+        if (!hitsCopy(paintedRect(src, x, y, sz), copy)) return { x: x, y: y };
+      }
+    }
+    return null;
+  }
+  function safeSpot(sz, src, wantX, wantY, copy) {
+    var list = perches(), vh = global.innerHeight, mid = vh * 0.55;
+    list.sort(function (a, b) {
+      var da = Math.abs(a.y - wantY) + Math.abs(a.y - mid) * 0.25;
+      var db = Math.abs(b.y - wantY) + Math.abs(b.y - mid) * 0.25;
+      return da - db;
+    });
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].x1 - list[i].x0 < sz.w + 8) continue;
+      var s = clearSpot(list[i], sz, src, wantX, copy);
+      if (s) return s;
+    }
+    return null;
+  }
+
   function start() {
     if (!global.CharacterEngine) return;
+    for (var st in SPRITES) {
+      if (!SPRITES.hasOwnProperty(st)) continue;
+      for (var fi = 0; fi < SPRITES[st].length; fi++) measure(SPRITES[st][fi]);
+    }
     var sz = sizeFor(global.innerWidth);
     var wrap = document.createElement('div');
     wrap.id = 'physWrap';
@@ -100,6 +223,7 @@
     var started = false;
 
     var last = { src: null, prevSrc: null };
+    var lastGood = null, blocked = null;
     var engine = new global.CharacterEngine({
       width: sz.w, height: sz.h,
       sprites: SPRITES,
@@ -112,22 +236,47 @@
         var x = f.x, y = f.y;
         if (onPhone()) { var p = pinFor(sz); x = p.x; y = p.y; }
         else {
-          /* he stands inside the painted stretch of the edge, never past its end */
+          /* his painted feet are what meet the edge, and his painted body is what
+             stays off the words: a box that touches is not the same as boots that
+             touch, and a lying pose that covers a heading is the defect we removed */
           var pp = perchFor(sz);
+          var src = f.src;
           if (pp && Math.abs(f.y + sz.h - pp.y) < 3) {
-            var lo = pp.x0 + 4, hi = pp.x1 - sz.w - 4;
-            if (hi >= lo) x = Math.max(lo, Math.min(hi, x));
-            y = pp.y - sz.h;
+            var copy = copyRects();
+            var spot = null;
+            if (METRICS[src]) spot = safeSpot(sz, src, x, pp.y, copy);
+            if (!spot) {
+              /* the wide pose has nowhere clear to land: draw the sitting frame
+                 instead of a body on top of words */
+              var alt = SPRITES.SIT[0];
+              if (METRICS[alt] && !hitsCopy(paintedRect(alt, x, pp.y - paintedRect(alt, 0, 0, sz).b, sz), copy)) {
+                spot = { x: Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)), y: pp.y - paintedRect(alt, 0, 0, sz).b };
+                src = alt;
+              } else if (METRICS[alt]) {
+                spot = safeSpot(sz, alt, x, pp.y, copy);
+                if (spot) src = alt;
+              }
+            }
+            if (spot) {
+              x = spot.x; y = spot.y;
+              lastGood = { x: x, y: y, src: src };
+              blocked = null;
+            } else {
+              /* nothing clear anywhere: do not draw that pose */
+              blocked = f.state;
+              if (lastGood) { x = lastGood.x; y = lastGood.y; src = lastGood.src; }
+              else { x = Math.max(pp.x0 + 4, Math.min(pp.x1 - sz.w - 4, x)); y = pp.y - sz.h; }
+            }
           }
         }
         wrap.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
         /* the crossfade: the state he came from fades out while the new one fades in */
-        if (f.src && f.src !== last.src) {
-          a.src = b.src || f.src;
-          b.src = f.src;
-          last.src = f.src;
+        if (src && src !== last.src) {
+          a.src = b.src || src;
+          b.src = src;
+          last.src = src;
         }
-        if (!b.src && f.src) b.src = f.src;
+        if (!b.src && src) b.src = src;
         var k = f.blend;
         b.style.opacity = String(k);
         a.style.opacity = String(Math.max(0, 1 - k));
@@ -140,7 +289,7 @@
         global.__phys = {
           state: f.state, prevState: f.prevState, blend: Math.round(f.blend * 100) / 100,
           pos: [x, y], size: [sz.w, sz.h], face: f.face, gaze: f.gaze, rot: f.rot,
-          src: f.src, pin: onPhone()
+          src: f.src, drawn: src, blocked: blocked, pin: onPhone()
         };
       }
     });

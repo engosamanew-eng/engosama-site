@@ -100,11 +100,15 @@
       var b = els[i].getBoundingClientRect();
       if (b.width < w + 60) continue;
       var isRail = !!(els[i].matches && els[i].matches('#work [data-wk-rail]'));
-      var cands = [b.top - h, b.bottom - h];
+      var cands = [b.top, b.bottom];
       for (var c = 0; c < cands.length; c++) {
-        var y = cands[c];
-        if (y < top || y + h > vh - BOTMAX) continue;
-        out.push({ x: b.left, x2: b.right, y: y, rail: isRail });
+        var edge = cands[c];
+        if (edge > vh - BOTMAX) continue;
+        /* he scales to fit the perch he is on, down to a floor of 0.75; an edge
+           that cannot hold him even at the floor is not a perch at all */
+        var s = Math.min(1, (edge - top) / h);
+        if (s < 0.75) continue;
+        out.push({ x: b.left, x2: b.right, y: edge - h, edge: edge, s: s, rail: isRail });
       }
     }
     out.sort(function (a, b2) { return (b2.rail ? 1 : 0) - (a.rail ? 1 : 0) || a.y - b2.y; });
@@ -117,18 +121,19 @@
       e = edges[i];
       var from = Math.max(2, e.x), to = Math.min(window.innerWidth - 2 - w, e.x2 - w);
       if (to < from) continue;
+      var sw = Math.round(w * e.s), sh = Math.round(h * e.s), cy = e.edge - sh;
       var cx = Math.min(Math.max(curX, from), to), hit = null;
       for (var step = 0; step <= to - from; step += 8) {
         x = cx + step;
         if (x > to) x = cx - step;
         if (x < from || x > to) continue;
-        if (boxHitsText(x, e.y, w, h)) continue;
+        if (boxHitsText(x, cy, sw, sh)) continue;
         hit = x;
         break;
       }
       if (hit === null) continue;
-      d = Math.abs(e.y - curY) + Math.abs(hit - curX) * 0.3;
-      if (d < bestD) { bestD = d; best = { x: hit, y: e.y }; }
+      d = Math.abs(cy - curY) + Math.abs(hit - curX) * 0.3;
+      if (d < bestD) { bestD = d; best = { x: hit, y: e.y, s: e.s }; }
       if (e.rail) return best;      /* the lip wins whenever it fits */
     }
     if (best) return best;
@@ -162,6 +167,7 @@
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var CANVAS = 1083, CANVASW = 580;
   var W = 92, H = 172, TOPMIN = 72, BOTMAX = 86;
+  var fitScale = 1;   /* how much he shrinks to fit the perch he is on */
   /* he is the only way into the chat, so he has to read as a person at a glance:
      twice the old size on a phone, larger again on desktop */
   function sizeUp() {
@@ -755,7 +761,8 @@
        they move with him as one unit. */
     if (!travel && (cur === 'rest' || cur === 'sit')) {
       var snapE = clearPerch(curPose, bw, bh, tx, ty);
-      if (snapE) { tx = snapE.x; ty = snapE.y; }
+      if (snapE) { tx = snapE.x; ty = snapE.y; fitScale = snapE.s || 1; }
+      else { fitScale = 1; }
     }
 
     wantX = tx; wantY = ty; wantAtt = isAttached; wantIdx = ai;
@@ -792,11 +799,17 @@
     /* the traverse frames read about 15% smaller at the same box, so hold his size */
     var tf = '';
     if (curPose.scale) tf += 'scale(' + curPose.scale + ') ';
+    if (fitScale !== 1) tf += 'scale(' + fitScale.toFixed(3) + ') ';
     if (Math.abs(clRot) > 0.05) tf += 'rotate(' + clRot.toFixed(2) + 'deg)';
     if (tf) {
-      cl.style.transformOrigin = (curPose.ref === 'grip')
-        ? (W * GRIP.x).toFixed(1) + 'px ' + (H * GRIP.y).toFixed(1) + 'px'
-        : Math.round(W * 290 / CANVASW) + 'px ' + Math.round(off) + 'px';
+      if (fitScale !== 1) {
+        /* shrink about his feet so the perch he is standing on does not move */
+        cl.style.transformOrigin = '50% 100%';
+      } else {
+        cl.style.transformOrigin = (curPose.ref === 'grip')
+          ? (W * GRIP.x).toFixed(1) + 'px ' + (H * GRIP.y).toFixed(1) + 'px'
+          : Math.round(W * 290 / CANVASW) + 'px ' + Math.round(off) + 'px';
+      }
       cl.style.transform = tf;
     } else {
       cl.style.transform = 'none';

@@ -19,10 +19,14 @@
   ------------------------------------------------------------------------ */
   /* في الصفحة التجريبية: البوسترات محلية (posters/) والفيديو من الموقع المنشور.
      جوه index.html خلي الاتنين '' — كده بيقروا مسارات نسبية من جذر الموقع. */
-  var POSTER_BASE = '';
-  var MEDIA_BASE = (typeof window.WORKS_MEDIA_BASE === 'string')
+  /* مسار واحد لكل أصل بييجي من البيانات. الصفحة على الجذر مبتحددش
+     SITE_ASSET_BASE فالقيمة فاضية والمسارات تفضل نسبية زي ما هي؛ النشر
+     للمعاينة بيحددها مرة واحدة، فمفيش مسار في الداتا يقدر يقع في شجرة غلط. */
+  var ASSET_BASE = (typeof window.SITE_ASSET_BASE === 'string') ? window.SITE_ASSET_BASE : '';
+  var POSTER_BASE = ASSET_BASE;
+  var MEDIA_BASE = (typeof window.WORKS_MEDIA_BASE === 'string' && window.WORKS_MEDIA_BASE)
     ? window.WORKS_MEDIA_BASE
-    : 'https://instant-sequoia-tdx3s27-engosama.vercel.app/';
+    : (ASSET_BASE || 'https://instant-sequoia-tdx3s27-engosama.vercel.app/');
 
   var WORKS = [
     {

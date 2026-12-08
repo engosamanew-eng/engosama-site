@@ -15,7 +15,9 @@
   var SPRITES = {
     CLIMB: seq('traverse', ['f01', 'f02', 'f03', 'f04', 'f05', 'f06']),
     SIT: seq('sit', ['f01', 'f02', 'f03']),
-    SLEEP: seq('rest', ['sleep', 'blanket']),
+    /* one frame for sleep: two different poses at 1fps read as a twitch, not as
+       breathing, and the blanket pose belongs to the rest ladder, not to step one */
+    SLEEP: seq('rest', ['sleep']),
     LOOK: seq('sit', ['f01', 'f02', 'f03']),
     HANG: seq('webshoot', ['l1', 'l2', 'l3']),
     FLIP: seq('up', ['f01', 'f02', 'f03', 'f04']),

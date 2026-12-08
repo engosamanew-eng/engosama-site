@@ -887,7 +887,7 @@
     hit.style.width = bw + 'px';
     hit.style.height = bh + 'px';
     hit.style.transform = 'translate3d(' + Math.round(drawX) + 'px,' + Math.round(drawY) + 'px,0)';
-    hit.style.opacity = String(drawOp);
+    /* the hit button never carries the artwork's visibility */
     /* the traverse frames read about 15% smaller at the same box, so hold his size */
     var tf = '';
     if (curPose.scale) tf += 'scale(' + curPose.scale + ') ';

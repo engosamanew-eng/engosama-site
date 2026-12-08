@@ -208,14 +208,34 @@
     var lo = Math.max(pp.x0 + 4, 0), hi = Math.min(pp.x1 - sz.w - 4, global.innerWidth - sz.w);
     if (hi < lo) return null;
     var w0 = Math.max(lo, Math.min(hi, wantX));
-    for (var d = 0; d <= 260; d += 8) {
+    var y = pp.y - paintedRect(src, 0, 0, sz).b;
+    /* the whole edge, both ways out from where he wants to be: a 260px reach only
+       ever found the middle of the page, never the empty gutters at the sides */
+    var span = Math.max(w0 - lo, hi - w0);
+    for (var d = 0; d <= span; d += 10) {
       for (var k = 0; k < (d ? 2 : 1); k++) {
         var x = Math.max(lo, Math.min(hi, k ? w0 - d : w0 + d));
-        var y = pp.y - paintedRect(src, 0, 0, sz).b;
         if (!hitsCopy(paintedRect(src, x, y, sz, face), copy)) return { x: x, y: y };
       }
     }
     return null;
+  }
+  /* the page content is centred and leaves real empty space at both sides. Those
+     strips are as much a place to stand as the bottom edge is on the phone, so
+     they are perches of their own, and they are read from the copy itself: the
+     gutter ends where the widest thing in the row begins. */
+  function gutterPerches(sz, copy) {
+    var vw = global.innerWidth, vh = global.innerHeight, out = [];
+    var minL = vw, maxR = 0;
+    for (var i = 0; i < copy.length; i++) {
+      if (copy[i].ui) continue;
+      if (copy[i].b < 0 || copy[i].t > vh) continue;
+      if (copy[i].l < minL) minL = copy[i].l;
+      if (copy[i].r > maxR) maxR = copy[i].r;
+    }
+    if (minL > sz.w + 8) out.push({ y: vh, x0: 0, x1: Math.min(minL, vw), kind: 'gutter' });
+    if (vw - maxR > sz.w + 8) out.push({ y: vh, x0: Math.max(maxR, 0), x1: vw, kind: 'gutter' });
+    return out;
   }
   function safeSpot(sz, src, wantX, wantY, copy, face) {
     var list = perches(sz), vh = global.innerHeight, mid = vh * 0.55;
@@ -228,6 +248,11 @@
       if (list[i].x1 - list[i].x0 < sz.w + 8) continue;
       var s = clearSpot(list[i], sz, src, wantX, copy, face);
       if (s) return s;
+    }
+    var gut = gutterPerches(sz, copy);
+    for (var j = 0; j < gut.length; j++) {
+      var g = clearSpot(gut[j], sz, src, wantX, copy, face);
+      if (g) return g;
     }
     return null;
   }

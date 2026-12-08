@@ -182,8 +182,16 @@
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.closest && el.closest('#physWrap,#climberHit,#climber')) continue;
+      /* a control inside a fixed panel is still fixed: the talk button is a
+         static button inside the assistant panel, so the climb decides it */
+      var fixed = false, n = el;
+      for (var up = 0; up < 6 && n && n !== document.body; up++) {
+        var cs = global.getComputedStyle(n);
+        if (cs.position === 'fixed' || cs.position === 'sticky') { fixed = true; break; }
+        n = n.parentElement;
+      }
+      if (!fixed) continue;
       var cs = global.getComputedStyle(el);
-      if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
       if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
       var b = el.getBoundingClientRect();
       if (b.width < 8 || b.height < 8) continue;

@@ -796,7 +796,7 @@ body[data-weather="cold"] .g2{opacity:.8}
         <div class="badge3d">3D</div>
         <div class="fstack" id="fstack">
           <div class="flayer on" id="fposter">
-            <img class="head" src="hero-frames/left/f01.webp" alt="صورة أسامة" fetchpriority="high" decoding="async">
+            <img class="head" src="hero-frames/left/head/f01.webp" alt="صورة أسامة" fetchpriority="high" decoding="async">
           </div>
         </div>
         <div class="fhud" id="fhud">FRAME 13 / 25</div>
@@ -1157,15 +1157,15 @@ body[data-weather="cold"] .g2{opacity:.8}
     if (ONE_WAY) { cur = tgt = 0; curY = tgtY = 0.5; }
     CENTER = ONE_WAY ? 1 : Math.ceil(FRAME_COUNT / 2);
     shown = CENTER - 1;
-    const wanted = { body: srcFor(disp[shown], 'body'), head: srcFor(disp[shown], 'head'), full: srcFor(disp[shown]) };
+    const wanted = { head: srcFor(disp[shown], 'head'), full: srcFor(disp[shown]) };
     if (poster) {
-      // the poster must be showing the frame the sequence starts on
+      // the poster must be showing the frame the sequence starts on. There is no
+      // body layer: the illustrated head image is the whole bust.
       const pb = poster.querySelector('.body'), ph = poster.querySelector('.head');
+      if (pb) pb.remove();
       if (useLayers) {
-        if (pb && pb.getAttribute('src') !== wanted.body) pb.src = wanted.body;
         if (ph && ph.getAttribute('src') !== wanted.head) ph.src = wanted.head;
       } else {
-        if (pb) pb.remove();
         if (ph) { ph.className = ''; if (ph.getAttribute('src') !== wanted.full) ph.src = wanted.full; }
       }
     }
@@ -1178,10 +1178,8 @@ body[data-weather="cold"] .g2{opacity:.8}
         wrap = document.createElement('div');
         wrap.className = 'flayer';
         if (useLayers) {
-          const bd = new Image(); bd.className = 'body'; bd.dataset.src = srcFor(name, 'body');
           const hd = new Image(); hd.className = 'head'; hd.dataset.src = srcFor(name, 'head');
-          bd.draggable = hd.draggable = false;
-          wrap.appendChild(bd);
+          hd.draggable = false;
           wrap.appendChild(hd);
         } else {
           const im = new Image();

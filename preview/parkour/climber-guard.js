@@ -803,7 +803,9 @@
       }
       posX = Math.round(rx); posY = Math.round(ry);
     }
-    if (Date.now() - textBoxesAt > 400) collectTextBoxes();
+    /* while the page moves the words move under him: a list that is 400ms old is a
+       list of where the words used to be, and the cut then misses them */
+    if (Date.now() - textBoxesAt > 400 || (Date.now() - lastScrollAt) < 400) collectTextBoxes();
     var drawX = posX, drawY = posY, drawOp = op;
     var clearX = clearSpot(posX, posY, bw, bh);
     if (clearX === null) {
@@ -1382,7 +1384,7 @@
     }
     if (bestFree) best = bestFree;
     /* no spot clear of the copy on screen: the bubble waits, the sentence stays readable */
-    if (!bestFree) { sayPlaced = false; sayHide(); return; }
+    if (!bestFree) { sayPlaced = false; window.__sayNoSpot = (window.__sayNoSpot || 0) + 1; sayHide(); return; }
     say.style.left = Math.round(best[0]) + 'px';
     say.style.top = Math.round(best[1]) + 'px';
     /* clamp on every side, twice, re-reading between passes: one pass with a
@@ -1428,6 +1430,7 @@
   }
 
   function sayHide() {
+    window.__sayHideN = (window.__sayHideN || 0) + 1;
     sayShown = false;
     webClear();
     clearTimeout(sayTimer);
@@ -1510,6 +1513,7 @@
     say.style.visibility = 'visible';
     say.style.opacity = '1';
     sayShown = true;
+    window.__sayShowN = (window.__sayShowN || 0) + 1;
     clearTimeout(sayTimer);
     sayTimer = setTimeout(function () { sayHide(); pump(); }, 5200);
   }

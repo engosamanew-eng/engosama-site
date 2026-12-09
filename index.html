@@ -2581,7 +2581,14 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function pause() { pausedUntil = performance.now() + RESUME; }
 
   var last = 0;
+  /* the strip drifts forever. While the page is being scrolled that drift is a
+     style write and a composite of a very wide layer on every frame, for a
+     movement nobody can see at 40px/s, so the loop idles during the scroll and
+     picks the drift back up the moment the page is still. */
+  var stillAfter = 0;
+  window.addEventListener('scroll', function () { stillAfter = performance.now() + 180; }, { passive: true });
   function frame(t) {
+    if (t < stillAfter) { last = t; requestAnimationFrame(frame); return; }
     var dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
     last = t;
     if (!dragging) {
@@ -4020,7 +4027,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
        The cost is ~90 rect reads per frame while scrolling, so the scan is
        rate-limited in time instead; placeSay reads its own live rects. */
     var obsNow = Date.now();
-    if (obsNow - lastObsAt > 120) { lastObsAt = obsNow; scanObstacles(); arm(); }
+    /* the scan reads ~90 live rects and forces a layout; during a fast flick
+       the previous scan still describes the page well enough, so it backs off */
+    var scanGap = (vel > FLY_ON) ? 280 : 120;
+    if (obsNow - lastObsAt > scanGap) { lastObsAt = obsNow; scanObstacles(); arm(); }
   }, { passive: true });
 
   document.addEventListener('mouseout', function (e) {

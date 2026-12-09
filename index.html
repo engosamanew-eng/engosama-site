@@ -874,7 +874,7 @@ body[data-weather="cold"] .g2{opacity:.8}
     </div>
 
     <div class="cat" data-cat="4" data-weather="paper">
-      <div class="cat-h"><span class="cat-n lat">04</span><h3>تصميم جرافيك</h3><span class="cat-c">12 تصميم</span></div>
+      <div class="cat-h"><span class="cat-n lat">04</span><h3>تصميم جرافيك</h3><span class="cat-c" data-wk-gcount data-i18n-skip>12 تصميم</span></div>
       <p class="setnote">شهادات أهل القرآن بهوية واحدة (لوجو وإطار واحد، ألوان وترتيبات مختلفة) — معروضة كمجموعة واحدة، واضغط أي شهادة تفتح في عارض وتقلّب بينهم.</p>
       <div class="shots set">
           <button class="shot" type="button" data-shot="work/design/cert-01-856411ae.jpg" data-group="cert" data-index="0" data-cap="شهادة تخرج — بنت"><img src="work/design/cert-01-856411ae.jpg" alt="شهادة تخرج — بنت" loading="lazy" decoding="async"></button>
@@ -1724,7 +1724,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       a:'في قسم الإعلانات ستة أعمال: إعلان توظيف حضانة، ريل عيادة أسنان، تيزر جيمنج، برومو كُتّاب أهل القرآن، برومو أكاديمية زاد، وفيديو شرح.' },
     { id:'design',
       keys:['تصميم','جرافيك','شهاده','شهادة','شهادات','بوستر','بوسترات','مطبوع','كتاب'],
-      a:'في قسم تصميم الجرافيك ١٢ تصميم: ١٠ شهادات لأهل القرآن بهوية واحدة (لوجو وإطار واحد وألوان مختلفة)، وغلاف كتاب ابن الهيثم، وبوستر تعليمي. اضغط أي صورة تفتح في عارض وتقلّب بينها.' },
+      a:'في قسم تصميم الجرافيك {n}: {c} لأهل القرآن بهوية واحدة (لوجو وإطار واحد وألوان مختلفة)، وغلاف كتاب ابن الهيثم، وبوستر تعليمي. اضغط أي صورة تفتح في عارض وتقلّب بينها.' },
     { id:'portrait',
       keys:['بورتريه','الصوره اللي بتتحرك','الراس','بيتحرك'],
       a:'البورتريه اللي فوق هو ٦٠ فريم لفة راس حقيقية، بيتحرك مع الماوس أو صباعك في كل اتجاه. اضغط على كارت «البورتريه 3D» في قسم شغل مختار تجرّبه في عارض كبير. ولو ضغطت على فمه بيسكت، ولو ضغطت على جسمه بيرد بضربة خفيفة.' },
@@ -2172,6 +2172,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   function reply(q){
     var hit = answer(q);
     var text = hit ? hit.a : FALLBACK;
+    /* الأرقام في الرد بتتقرا من الصفحة نفسها وقت الكلام، مش مكتوبة في النص */
+    if (window.WK_FILL) text = window.WK_FILL(text);
     var b = bubble('a', '');
     typeInto(b, text, function(){
       if (hit && (hit.id === 'contact' || hit.id === 'price' || hit.id === 'start' ||
@@ -2306,7 +2308,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   ['pointerdown','touchstart','keydown','wheel'].forEach(function(t){
     window.addEventListener(t, function(ev){
       if (ev.target && ev.target.closest && ev.target.closest('#asst,.talkbtn,#heroChips,.vcard,.pcard,.shot,#climberHit')) {
-        welcomed = true; return;
+        welcomed = true; unlocked = true; return;   /* أي أول لمسة بتفتح الصوت، وسطر الكارت هو اللي هيتكلم */
       }
       setTimeout(function(){ if (!welcomed) welcome(); }, 700);
     }, { once: true, passive: true });
@@ -4896,6 +4898,63 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   }
   try { new MutationObserver(fix).observe(el, { childList: true, characterData: true, subtree: true }); } catch (e) {}
   fix();
+})();
+</script>
+<script>
+/* الأعداد اللي في الكلام بتتحسب من الصفحة نفسها مش مكتوبة بالإيد.
+   قسم «تصميم جرافيك» عنده صور، واللي مكتوب جنبه لازم يطابق عددها، ورد
+   المساعد لازم يقول نفس الرقم. الرقم بيتحسب من الصور اللي في القسم:
+   كل .shot صورة، والشهادات اللي عليها data-group="cert". كده لو الصور
+   زادت أو قلت، الرقم بيتظبط لوحده، في العربي والإنجليزي، وبصيغة عربية
+   صحيحة للواحد والاتنين. */
+(function () {
+  'use strict';
+  function gallery() { return document.querySelector('[data-cat="4"]'); }
+  function shots() { var g = gallery(); return g ? g.querySelectorAll('.shot') : []; }
+  function certs() { var g = gallery(); return g ? g.querySelectorAll('.shot[data-group="cert"]') : []; }
+  function isEN() { return /^en/i.test(document.documentElement.lang || 'ar'); }
+  function arNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d); });
+  }
+  /* صيغة العدد بالعربي: الواحد والاتنين ليهم كلمة، ومن ٣ لـ ١٠ جمع، وفوق كده مفرد */
+  function phrase(n, kind, western) {
+    var d = western ? String(n) : arNum(n);
+    if (kind === 'cert') {
+      if (!n) return 'مفيش شهادات';
+      if (n === 1) return 'شهادة واحدة';
+      if (n === 2) return 'شهادتان';
+      if (n <= 10) return d + ' شهادات';
+      return d + ' شهادة';
+    }
+    if (!n) return 'مفيش تصميم';
+    if (n === 1) return 'تصميم واحد';
+    if (n === 2) return 'تصميمان';
+    if (n <= 10) return d + ' تصاميم';
+    return d + ' تصميم';
+  }
+  function counts() { return { n: shots().length, c: certs().length }; }
+  function paint() {
+    var el = document.querySelector('[data-wk-gcount]');
+    if (!el) return;
+    var k = counts();
+    if (!k.n) return;                     /* no gallery on the page: leave the copy as shipped */
+    el.textContent = isEN() ? (k.n === 1 ? '1 design' : k.n + ' designs') : phrase(k.n, 'design', true);
+  }
+  /* آخر ملاذ لو القسم مش موجود أصلًا: الصيغة اللي الصفحة اتشحنت بيها */
+  window.WK_FILL = function (text) {
+    var k = counts();
+    var n = k.n ? phrase(k.n, 'design', false) : '١٢ تصميم';
+    var c = k.n ? phrase(k.c, 'cert', false) : '١٠ شهادات';
+    return String(text).replace(/\{n\}/g, n).replace(/\{c\}/g, c);
+  };
+  window.WK_COUNTS = counts;
+  paint();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', paint);
+  }
+  try {
+    new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
+  } catch (e) {}
 })();
 </script>
 </body>

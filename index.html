@@ -704,7 +704,7 @@ body[data-weather="lamp"] .kicker,body[data-weather="steel"] .kicker{opacity:.6}
   .ch-t{font-size:clamp(24px,7.2vw,32px)}
   .ch-rule{width:min(150px,38vw);margin:12px auto 11px}
   .ch-s{font-size:12.5px;line-height:1.8}
-  .about{min-height:60vh;padding:34px 0}
+  .about{min-height:0;padding:26px 0 54px}
   footer{padding-bottom:88px}
   .vids.c4,.vids.c3{grid-template-columns:repeat(2,1fr)}
   .shots.set{grid-template-columns:repeat(2,1fr)}
@@ -2932,6 +2932,10 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     for (var ci = 0; ci < copyNodes.length; ci++) {
       var cnode = copyNodes[ci], cbb = cnode.getBoundingClientRect();
       if (cbb.width < 110 || cbb.height < 14 || cbb.height > 220) continue;
+      /* the hero's own buttons are not ledges: standing on one throws the strand
+         back across the headline to reach it, and the hero already has the
+         portrait to stand on */
+      if (cnode.closest && cnode.closest('.hero')) continue;
       perches.push({
         node: cnode, copy: true,
         top: cbb.top + window.pageYOffset, bottom: cbb.bottom + window.pageYOffset,
@@ -3003,12 +3007,22 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
   var badges = [];
   function collectBadges() {
     badges = [];
-    var ns = document.querySelectorAll('.wcard-num, .wcard-dur, .wcard-play, .wcard-meta, .wcard-meta b, .wcard-meta i');
+    var ns = document.querySelectorAll('.wcard-num, .wcard-dur, .wcard-play, .wcard-meta, .wcard-meta b, .wcard-meta i, .float');
     for (var i = 0; i < ns.length; i++) {
       var b = ns[i].getBoundingClientRect();
       if (b.width < 4 || b.height < 4) continue;
       badges.push({ l: b.left + window.pageXOffset, t: b.top + window.pageYOffset,
                     r: b.right + window.pageXOffset, b: b.bottom + window.pageYOffset });
+    }
+    /* on a two-column hero he belongs beside the copy, not on top of it: the whole
+       title column is a hard stop there, so he stands on the portrait side */
+    if (window.innerWidth >= 900) {
+      var hc = document.querySelector('.hero .wrap > div:first-child');
+      var hb = hc ? hc.getBoundingClientRect() : null;
+      if (hb && hb.width > 40 && hb.height > 40) {
+        badges.push({ l: hb.left + window.pageXOffset, t: hb.top + window.pageYOffset,
+                      r: hb.right + window.pageXOffset, b: hb.bottom + window.pageYOffset });
+      }
     }
   }
   function badgeOverlap(x, y, w, h, scroll) {
@@ -3123,7 +3137,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         /* the section's own intro paragraph is the hard stop this perch exists
            under: any spot that covers it loses to a margin that does not */
         var gv = guardOverlap(tx, ty, bw, bh, y, p.guard);
-        var cost = obsArea(tx, ty, bw, bh) * 60 + tov * 90 + inA * 6 + bdg * 4000 + gv * 20000;
+        var cost = obsArea(tx, ty, bw, bh) * 60 + tov * 400 + inA * 6 + bdg * 4000 + gv * 20000;
         if (cost < bestCost) { bestCost = cost; best = { x: tx, y: ty, edgeY: edgeY, idx: i, text: tov, badge: bdg }; }
         if (cost === 0) return best;
       }
@@ -3267,7 +3281,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         for (var hy2 = TOPMIN; hy2 <= vh - BOTMAX; hy2 += 20) {
           var hcost = badgeOverlap(hxs[hi], hy2, bw, bh, y) * 4000
                     + faceOverlap(hxs[hi], hy2, bw, bh, y) * 2
-                    + textOverlap(hxs[hi], hy2, bw, bh, y) * 40
+                    + textOverlap(hxs[hi], hy2, bw, bh, y) * 400
                     + Math.abs(hy2 - hy) * 0.6 + Math.abs(hxs[hi] - hx) * 0.6;
           if (hcost < hbest) { hbest = hcost; hbx = hxs[hi]; hby = hy2; }
         }
@@ -3298,7 +3312,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
         var xs2 = [4, window.innerWidth - W - 4];
         for (var xi = 0; xi < 2; xi++) {
           for (var yi = TOPMIN; yi <= vh - BOTMAX; yi += 60) {
-            var cc = badgeOverlap(xs2[xi], yi, bw, bh, y) * 4000 + faceOverlap(xs2[xi], yi, bw, bh, y) * 2;
+            var cc = badgeOverlap(xs2[xi], yi, bw, bh, y) * 4000 + faceOverlap(xs2[xi], yi, bw, bh, y) * 2
+                   + textOverlap(xs2[xi], yi, bw, bh, y) * 400;
             if (cc < bc) { bc = cc; bx = xs2[xi]; by = yi; }
           }
         }
@@ -3582,6 +3597,26 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
     return true;
   }
 
+  /* a strand that crosses the hero copy cuts the letters in half. The mask
+     punches that copy's rect out of the web, so the line passes behind the words
+     instead of through them. Called after the strands are drawn, because drawing
+     sets the hole itself for the heading it anchors to. */
+  function maskHeroCopy() {
+    if (!holeEl || !strands[0] || !strands[0].on) return;
+    var parts = document.querySelectorAll('.hero h1, .hero .sub');
+    var mx = null;
+    for (var i = 0; i < parts.length; i++) {
+      var rc = parts[i].getBoundingClientRect();
+      if (rc.width < 40 || rc.bottom <= 0 || rc.top >= window.innerHeight) continue;
+      mx = mx ? { l: Math.min(mx.l, rc.left), t: Math.min(mx.t, rc.top), r: Math.max(mx.r, rc.right), b: Math.max(mx.b, rc.bottom) }
+              : { l: rc.left, t: rc.top, r: rc.right, b: rc.bottom };
+    }
+    if (mx) {
+      holeEl.setAttribute('x', mx.l); holeEl.setAttribute('y', mx.t);
+      holeEl.setAttribute('width', mx.r - mx.l); holeEl.setAttribute('height', mx.b - mx.t);
+    }
+  }
+
   /* ---------- the explain: three strands onto the card and a faint web over it ---------- */
   function explain(now) {
     var p = perches[actIdx];
@@ -3593,7 +3628,19 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       /* the hero: one strand from his feet to the portrait, nothing across his face */
       var PB3 = poseBox(P[cur]);
       var fx = posX + PB3[0] * 0.5, fy = posY + PB3[1] * 0.97;
-      var tx0 = cl2 + cw * 0.5, ty0 = edgeY + Math.min(20, chh * 0.04);
+      /* the far end is the portrait itself, not whatever control the perch
+         resolution landed on: a strand aimed at a chip in the copy column runs
+         straight through the headline on the way there */
+      var frameEl = document.querySelector('.hero .frame');
+      var frb = frameEl ? frameEl.getBoundingClientRect() : null;
+      var tx0, ty0, sbL, sbT, sbR, sbB;
+      if (frb && frb.width > 40 && frb.height > 40) {
+        tx0 = frb.left + frb.width * 0.5; ty0 = frb.top + Math.min(20, frb.height * 0.04);
+        sbL = frb.left; sbT = frb.top; sbR = frb.right; sbB = frb.bottom;
+      } else {
+        tx0 = cl2 + cw * 0.5; ty0 = edgeY + Math.min(20, chh * 0.04);
+        sbL = cl2; sbT = edgeY; sbR = cr; sbB = edgeY + chh;
+      }
       var wasOn = strands[0].on;
       strandPath(strands[0], fx, fy, tx0, ty0, 0.02);
       if (!wasOn) burstAt(strands[0], tx0, ty0, now, 10);
@@ -3601,7 +3648,8 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       showStrand(strands[1], false);
       showStrand(strands[2], false);
       if (patchG) patchG.setAttribute('opacity', '0');
-      strandBox = { l: cl2, t: edgeY, r: cr, b: edgeY + chh };
+      if (holeEl) holeEl.setAttribute('width', 0);
+      strandBox = { l: sbL, t: sbT, r: sbR, b: sbB };
       return;
     }
     if (p.node && p.node.tagName === 'SECTION') {
@@ -3955,7 +4003,7 @@ if (new URLSearchParams(location.search).get('flat') === '1') {
       else { pose('sit'); clRot = 0; }
       if (!sayShown && lastSaid !== actIdx && idleFor > SETTLE_AFTER && arrivedAt === actIdx && !oncePose) settle();
       /* the web exists only while he is shooting it or riding it - never a leftover */
-      if (sayShown && sayPose === 'explain') explain(now);
+      if (sayShown && sayPose === 'explain') { explain(now); maskHeroCopy(); }
       else if (!travel && !overhead && strands[0].on) webClear();
       if (sayShown) placeSay(posX, posY);
       st = travel ? 'travel' : (sayShown ? 'talk' : (moving ? 'land' : (idleFor > SLEEP_AT ? 'sleep' : (idleFor > BLANKET_AT ? 'blanket' : (idleFor > REST6 ? 'rest' : 'sit')))));
